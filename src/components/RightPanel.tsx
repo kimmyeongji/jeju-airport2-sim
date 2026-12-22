@@ -52,13 +52,6 @@ const BIRD_LEGEND: { key: string; swatch: string; title: string; desc: string; i
   },
   { key: 'birds', swatch: 'ml-bird', title: '붉은 새', desc: '활주로·접근 구간(좌우 2km·남북 7km)에 머무는 위험 조류. 종 색 새는 그 밖의 개체입니다.', icon: 'bird' },
   { key: 'hotspots', swatch: 'ml-warn', title: '⚠ 라벨 (점선 배지 모식)', desc: '하도종달 철새도래지·우도 연안 등 철새 서식지입니다. 점선 "모식" 배지는 실제 조사 경계가 아닌 개념 위치임을 뜻합니다.', icon: '⚠' },
-  {
-    key: 'migration',
-    swatch: 'ml-arrow',
-    title: '이동 화살표 (봄 ↑ / 가을 ↓)',
-    desc: '철새 이동 시기에만 흐릅니다. 봄에는 남→북(청록 ↑ 북상), 가을에는 북→남(호박 ↓ 남하)이며, 동아시아–대양주 철새이동경로의 일반적 방향을 참고한 모식 화살표입니다.',
-    icon: '➤',
-  },
 ];
 
 export function RightPanel(props: Props) {
