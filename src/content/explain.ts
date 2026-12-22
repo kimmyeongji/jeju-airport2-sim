@@ -431,7 +431,7 @@ function scenarioCard(key: string, ctx: InfoContext): InfoCardData {
   };
   const summaryMap: Record<string, string> = {
     none: '공항 부지만 54m로 정지하고 오름은 손대지 않는 기준선입니다. OLS를 넘는 오름은 "미절취 장애물"로 남아 위험·경관 논쟁의 출발점이 됩니다.',
-    ols: `KDI 예비타당성조사에서 제시된 방식으로, OLS를 넘는 오름의 정상부를 허용고도까지 깎는다고 가정합니다. 검토 대상 10곳 중 실제 절취가 필요한 곳은 ${olsCut}곳이며 ${olsClear.join(', ')}은(는) 허용고도 아래라 제외됩니다.`,
+    ols: `KDI 예비타당성조사에서 제시된 방식으로, OLS를 넘는 오름의 정상부를 허용고도까지 깎는다고 가정합니다. 검토 대상 10곳 중 실제 절취가 필요한 곳은 ${olsCut}곳이며 ${olsClear.join(', ')}은 허용고도 아래라 제외됩니다.`,
     nodaesusan: '2025년 환경영향평가 협의회에서 용역진이 대수산봉을 절취하지 않겠다고 답한 보도를 반영한 변형입니다. 나머지 9곳은 KDI 방식과 같이 절취합니다.',
     custom: '오른쪽 "절취 대상 오름" 목록에서 오름별로 절취 여부를 켜고 끈 사용자 정의 시나리오입니다. 절취량·위험도·침수는 이 선택에 맞춰 실시간으로 다시 계산됩니다.',
   };
@@ -445,7 +445,7 @@ function scenarioCard(key: string, ctx: InfoContext): InfoCardData {
       { label: '절취 오름', value: key === 'none' ? '0곳' : key === 'ols' ? `${olsCut}곳 (검토 10곳 중)` : `${(key === 'none' ? none : ols).stats.filter((s) => s.status === 'cut').length}곳`, note: key === 'ols' ? `제외: ${olsClear.join(', ')}` : '' },
       { label: '총 절취량', value: formatVolume(key === 'none' ? none.totalCutM3 : ols.totalCutM3), note: key === 'none' ? '부지만 정지' : `부지 ${formatVolume(ols.footprintCutM3)} + 오름 ${formatVolume(ols.oreumCutM3)}` },
       { label: '성토량', value: formatVolume((key === 'none' ? none : ols).totalFillM3), note: '부지 내를 54m로 정지' },
-      { label: '잔존 OLS 저촉', value: `${(key === 'none' ? none : ols).obstacleCount}곳`, note: (key === 'none' ? none : ols).obstacleCount ? `최대 +${Math.round((key === 'none' ? none : ols).maxRemainingObstacleM)}m` : '명명 오름 저촉 없음', tone: (key === 'none' ? none : ols).obstacleCount ? 'amber' : 'green' },
+      { label: '잔존 OLS 저촉', value: `${(key === 'none' ? none : ols).obstacleCount}곳`, note: (key === 'none' ? none : ols).obstacleCount ? `최대 +${Math.round((key === 'none' ? none : ols).maxRemainingObstacleM)}m` : '저촉 없음', tone: (key === 'none' ? none : ols).obstacleCount ? 'amber' : 'green' },
     ],
     badges: [
       { kind: 'real', note: '오름별 절취량 40~100m는 KDI 용역·보도 자료' },
@@ -454,7 +454,7 @@ function scenarioCard(key: string, ctx: InfoContext): InfoCardData {
     ],
     extra: [
       '이 모델에서 오름 절취 여부는 버드스트라이크 기대 충돌 건수를 거의 바꾸지 않지만, 절취량·지형 변화·소음·경관 논의의 핵심입니다.',
-      olsClear.length ? `KDI 방식은 10곳 모두를 깎는 것이 아니라, OLS를 넘는 ${olsCut}곳만 절취합니다. ${olsClear.join(', ')}은(는) 멀리 떨어져 단순화 OLS 허용고도 아래에 있습니다.` : '',
+      olsClear.length ? `KDI 방식은 10곳 모두를 깎는 것이 아니라, OLS를 넘는 ${olsCut}곳만 절취합니다. ${olsClear.join(', ')}은 멀리 떨어져 단순화 OLS 허용고도 아래에 있습니다.` : '',
     ].filter(Boolean),
   };
 }

@@ -155,15 +155,16 @@ export default function App() {
   const compareColumns = useMemo<ScenarioCompareColumn[]>(() => {
     const fieldsNoD = getBirdFields(NO_DAESUSAN_IDS);
     const scenNoD = getScenario(engine.world, NO_DAESUSAN_IDS);
+    const cutOf = (sc: typeof scenario) => sc.stats.filter((s) => s.status === 'cut').length;
     const cols = [
       { key: 'none', name: '최소 절취', tag: '오름 유지', scen: engine.presets.none.scenario, flds: engine.presets.none.fields },
-      { key: 'ols', name: 'KDI 방식', tag: `검토 10곳 중 ${engine.presets.ols.scenario.cutCount}곳 절취`, scen: engine.presets.ols.scenario, flds: engine.presets.ols.fields },
-      { key: 'nodaesusan', name: '대수산봉만 제외', tag: '9곳 절취', scen: scenNoD, flds: fieldsNoD },
-      { key: 'custom', name: '사용자 선택', tag: `${cutIds.length}곳 절취`, scen: scenario, flds: fields },
+      { key: 'ols', name: 'KDI 방식', tag: `검토 10곳 중 ${cutOf(engine.presets.ols.scenario)}곳 절취`, scen: engine.presets.ols.scenario, flds: engine.presets.ols.fields },
+      { key: 'nodaesusan', name: '대수산봉만 제외', tag: `${cutOf(scenNoD)}곳 절취`, scen: scenNoD, flds: fieldsNoD },
+      { key: 'custom', name: '사용자 선택', tag: `${cutOf(scenario)}곳 절취`, scen: scenario, flds: fields },
     ];
     const currentKey = presetKey === 'none' ? 'none' : presetKey === 'ols' ? 'ols' : isNoDaesusan ? 'nodaesusan' : 'custom';
     return cols.map((c) => {
-      const cutN = c.scen.stats.filter((s) => s.status === 'cut').length;
+      const cutN = cutOf(c.scen);
       const birdRate = rateFor(engine, c.flds, c.scen, monthIdx, hour);
       const fl = simulateSumgol(engine.world, c.scen, hiddenDrainMode, rainfallMm);
       return {

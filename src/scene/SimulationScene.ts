@@ -2024,12 +2024,15 @@ export class SimulationScene {
     // 상단 바·하단 타임라인 높이(--tl-h)에 맞춘 안전 여백
     const tlVar = parseFloat(document.documentElement.style.getPropertyValue('--tl-h'));
     const tlH = Number.isFinite(tlVar) ? tlVar : w < 700 ? 54 : 104;
-    const bottomReserve = w < 700 ? tlH + 78 : tlH + 46;
+    // 데스크톱은 타임라인 위에 뜨는 지도 안내 배지(약 34px + 여백)까지 피해 라벨을 배치한다
+    const bottomReserve = w < 700 ? tlH + 78 : tlH + 80;
     const maxBottom = h - bottomReserve;
-    const minTop = w < 700 ? 116 : w < 1120 ? 166 : 128;
+    const minTop = w < 700 ? 116 : w < 1120 ? 166 : 142;
 
     const rank = (d: LabelDef): number => {
       if (d.id === this.hoverLabelId) return -1;
+      // 범례에서 '⚠ 라벨'을 강조하는 동안에는 서식지(핫스폿) 라벨이 다른 라벨보다 먼저 자리를 잡는다
+      if (emp === 'hotspots' && d.kind === 'hotspot') return 0;
       if (d.oreumId && d.oreumId === sel) return 0;
       if (d.kind.startsWith('island-')) {
         if (!farMode) return 99;

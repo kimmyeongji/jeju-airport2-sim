@@ -174,7 +174,7 @@ export function LeftPanel({
             OLS를 넘는 <b>{olsCut}개 오름</b>의 정상부를 허용고도(수평표면 99m·원추표면)까지 절취한다.{' '}
             {olsClearNames.length > 0 && (
               <>
-                <b>{olsClearNames.join(', ')}</b>은(는) 단순화 OLS 허용고도보다 낮아 제외된다.{' '}
+                <b>{olsClearNames.join(', ')}</b>은 단순화 OLS 허용고도보다 낮아 제외된다.{' '}
               </>
             )}
             실측 DEM 높이와 보도된 절취량 40~100m를 나란히 비교.
