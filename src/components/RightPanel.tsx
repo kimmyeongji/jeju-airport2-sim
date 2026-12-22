@@ -7,6 +7,8 @@ import { BIRD_SPECIES, HABITAT_SITES, MIGRATION_SEASONS, migrationOf, migrationS
 import { GBIF_OBS } from '../data/birdObservations';
 import { BIRD_SPATIAL } from '../data/birdSpatial';
 import { formatVolume, type ScenarioResult } from '../sim/scenario';
+import { PanelTabs } from './TopicBar';
+import type { Topic } from './TopBar';
 
 export interface ChartDatum {
   none: number;
@@ -36,6 +38,10 @@ interface Props {
   onLegendClick: (key: string) => void;
   /** 모바일 바텀 시트 / 데스크톱 패널 접기 */
   onClose?: () => void;
+  /** 여러 분석 주제가 동시에 켜졌을 때 패널 상단 탭 */
+  topics?: Topic[];
+  activeTopic?: Topic;
+  onSwitchTopic?: (t: Topic) => void;
 }
 
 const BASIS_LABEL: Record<string, string> = {
@@ -52,7 +58,7 @@ const BIRD_LEGEND: { key: string; swatch: string; title: string; desc: string; i
     title: '퍼지는 원형 파형',
     desc: '서식지·핫스폿의 영향권(모식). 바깥 고정 테두리가 최대 범위이고 파형은 그 안을 퍼집니다. 강한 서식지일수록 큽니다.',
   },
-  { key: 'birds', swatch: 'ml-bird', title: '붉은·주황 새', desc: '활주로·접근 구간(좌우 2km·남북 7km)에 머무는 새를 종과 관계없이 붉은~주황색·1.28배 크기로 강조합니다. 그 밖의 새는 종별 색(아래)입니다.', icon: 'bird' },
+  { key: 'birds', swatch: 'ml-bird', title: '붉은·주황 새', desc: '지금 항공기와 접촉 가능한 거리(수평 0.3km·수직 60m 이내)에 있는 새만 종과 관계없이 붉은~주황색으로 표시합니다. 그 밖의 새는 종군별 모양·색(아래)입니다.', icon: 'bird' },
   { key: 'hotspots', swatch: 'ml-warn', title: '서식지 라벨 (모식 배지)', desc: '하도종달·오조리·우도 연안 등 이름이 붙은 서식지·핫스폿입니다. 점선 "모식" 배지는 실제 조사 경계가 아닌 개념 위치임을 뜻하며, 파형이 퍼지는 곳에는 모두 라벨이 있습니다.', icon: '⚠' },
 ];
 
@@ -76,6 +82,9 @@ export function RightPanel(props: Props) {
     onLegendHover,
     onLegendClick,
     onClose,
+    topics,
+    activeTopic,
+    onSwitchTopic,
   } = props;
   const scenarioName = scenarioLabel(presetKey, isNoDaesusan);
   const curVals = chart.map((c) => (presetKey === 'none' ? c.none : presetKey === 'ols' ? c.ols : c.current));
@@ -105,6 +114,7 @@ export function RightPanel(props: Props) {
           <span className="sc-desktop">접기 ▶</span>
         </button>
       </div>
+      {topics && activeTopic && onSwitchTopic && <PanelTabs topics={topics} active={activeTopic} onSwitch={onSwitchTopic} />}
 
       {/* ── 1단계: 핵심 KPI + 한 줄 해설 ── */}
       <section className="panel-section">
@@ -249,8 +259,8 @@ export function RightPanel(props: Props) {
           </div>
           <div className="bird-key">
             <div className="hl-head">
-              <b>새 색 구분</b>
-              <span>종군별 임의 구분색 · 실제 깃털색 아님</span>
+              <b>새 모양 · 색 구분</b>
+              <span>종군별 실루엣·구분색 · 실제 깃털색 아님</span>
             </div>
             <div className="bk-rows">
               {BIRD_SPECIES.map((sp) => (
@@ -259,12 +269,14 @@ export function RightPanel(props: Props) {
                   {sp.name.replace(/\s*\(.*\)$/, '')}
                 </span>
               ))}
-              <span className="bk-item bk-risky" title="활주로 중심 좌우 2km·남북 7km 안의 새">
+              <span className="bk-item bk-risky" title="현재 항공기 중심에서 수평 0.3km·수직 60m 이내">
                 <i aria-hidden />
-                위험 조류(위치 강조)
+                항공기 접촉 가능(붉게)
               </span>
             </div>
-            <p className="bk-note">색은 보기 쉽게 나눈 표시용 구분이며 종의 위험도나 실제 깃털색과 무관합니다. 붉은·주황 새는 어떤 종이든 활주로·접근 구간 안에 있으면 칠해집니다.</p>
+            <p className="bk-note">
+              갈매기류·철새·텃새·맹금류는 실루엣과 색이 각각 다릅니다(색은 임의 구분이며 실제 깃털색·위험도와 무관). 붉은·주황 새는 종과 관계없이 지금 항공기와 접촉 가능한 거리(수평 0.3km·수직 60m 이내)에 있는 개체만 표시한 것입니다.
+            </p>
           </div>
           <div className="habitat-list">
             <div className="hl-head">

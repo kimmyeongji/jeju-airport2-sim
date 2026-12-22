@@ -1,7 +1,18 @@
 import type { ViewPreset } from '../scene/SimulationScene';
 
 export type AppMode = 'island' | 'detail';
-export type Topic = 'birds' | 'flood';
+export type Topic = 'oreum' | 'birds' | 'flood';
+
+export const TOPIC_SHORT: Record<Topic, string> = { oreum: '오름 절취', birds: '버드스트라이크', flood: '숨골·침수' };
+
+export const VIEW_BUTTONS_OREUM: ViewButton[] = [
+  { id: 'oreums', label: '오름 전경' },
+  { id: 'overview', label: '예정지 전체' },
+  { id: 'runway', label: '활주로' },
+  { id: 'east', label: '동부 해안' },
+  { id: 'island', label: '광역 조망' },
+  { id: 'top', label: '수직' },
+];
 
 export type ViewButton = { id: ViewPreset; label: string };
 
@@ -25,7 +36,7 @@ export const VIEW_BUTTONS_FLOOD: ViewButton[] = [
 
 /** 상세 모드에서 현재 주제의 시점 프리셋 목록 (TopBar 칩과 모바일 '시점' 시트가 함께 사용) */
 export function detailViewsFor(topic: Topic): ViewButton[] {
-  return topic === 'birds' ? VIEW_BUTTONS_BIRDS : VIEW_BUTTONS_FLOOD;
+  return topic === 'birds' ? VIEW_BUTTONS_BIRDS : topic === 'oreum' ? VIEW_BUTTONS_OREUM : VIEW_BUTTONS_FLOOD;
 }
 
 const ISLAND_BUTTONS: { id: string; label: string }[] = [
@@ -37,7 +48,8 @@ const ISLAND_BUTTONS: { id: string; label: string }[] = [
 ];
 
 const SUBTITLE: Record<Topic, string> = {
-  birds: '버드스트라이크 — 조류 위험 히트맵 · 서식지 경보 · 비행경로 (조류 분포는 가정)',
+  oreum: '오름 절취 — 절취 깊이·체적·잔존 OLS 저촉 (단순화 OLS·DEM 기반)',
+  birds: '버드스트라이크 — 조류 위험 히트맵 · 서식지 경보 · 비행경로 (공간·계절은 GBIF 관측 기반, 개체수·고도는 가정)',
   flood: '숨골 · 침수 — 숨골 매몰 시 저지대 침수 모식 (숨골 위치·수위는 가정)',
 };
 
@@ -45,6 +57,7 @@ interface Props {
   mode: AppMode;
   onMode: (m: AppMode) => void;
   topic: Topic;
+  topics: Topic[];
   view: ViewPreset;
   onView: (v: ViewPreset) => void;
   autoRotate: boolean;
@@ -62,6 +75,7 @@ export function TopBar({
   mode,
   onMode,
   topic,
+  topics,
   view,
   onView,
   autoRotate,
@@ -75,7 +89,21 @@ export function TopBar({
   onIslandFocus,
 }: Props) {
   const detailViews = detailViewsFor(topic);
-  const detailTopicClass = topic === 'birds' ? 'topic-birds' : 'topic-flood';
+  const multi = topics.length > 1;
+  const detailTopicClass = multi ? 'topic-multi' : `topic-${topic}`;
+  const subtitle = multi
+    ? `복합 분석 — ${topics.map((t) => TOPIC_SHORT[t]).join(' + ')} (각 모델의 가정·관측 구분은 해설·근거 참고)`
+    : SUBTITLE[topic];
+  const badge =
+    mode === 'island'
+      ? '실측 지형 모형 · v0.13'
+      : multi
+        ? '복합 분석 · 가정 기반'
+        : topic === 'birds'
+          ? '버드스트라이크 모델 · 관측+가정'
+          : topic === 'oreum'
+            ? '오름 절취 계산 · 모식 OLS'
+            : '숨골·침수 모식 모델 · 가정 기반';
   return (
     <header className={`topbar mode-${mode} ${mode === 'detail' ? detailTopicClass : ''}`}>
       <div className="brand">
@@ -93,11 +121,11 @@ export function TopBar({
           <p>
             {mode === 'island'
               ? '제주 전도 — 제주국제공항 · 제2공항 예정지 · 성산일출봉 · 우도 · 하도종달 철새도래지 (실측 지형 모형)'
-              : SUBTITLE[topic]}
+              : subtitle}
           </p>
         </div>
         <span className="badge badge-demo" title="지형은 SRTM 실측 고도, 지명은 OSM 좌표. 활주로 기준점·OLS·비행경로·조류·숨골 침수 모델은 추정·가정입니다">
-          {mode === 'island' ? '실측 지형 모형 · v0.11' : topic === 'birds' ? '버드스트라이크 모델 · 가정 기반' : '숨골·침수 모식 모델 · 가정 기반'}
+          {badge}
         </span>
       </div>
 

@@ -196,8 +196,16 @@ interface Agent {
   phase: number;
   phase2: number;
   scale: number;
-  /** 활주로·접근 구간에 인접한 '위험 조류' — 붉게 강조 */
-  risky: boolean;
+}
+
+/** '항공기와 접촉 가능' 판정 반경: 수평 0.3km · 수직 60m 이내 (모델 표시용) */
+const BIRD_CONTACT_KM = 0.3;
+const BIRD_CONTACT_ALT_M = 60;
+
+interface BirdMeshGroup {
+  mesh: THREE.InstancedMesh;
+  agents: Agent[];
+  phases: Float32Array;
 }
 
 const VIEWS: Record<ViewPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
@@ -281,13 +289,14 @@ export class SimulationScene {
   private sumgolPulses: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }[] = [];
   private rain: THREE.LineSegments | null = null;
   private rainSeeds: Float32Array | null = null;
-  private birdMesh!: THREE.InstancedMesh;
+  private birdGroups = {} as Record<BirdId, BirdMeshGroup>;
+  /** 현재 프레임의 항공기 위치(접촉 판정용) */
+  private aircraftPoses: { x: number; z: number; altM: number }[] = [];
   /** 농지·마을 레이어 (WorldCover 경작지 격자 + 부지 안 강조) */
   private landuseGroup = new THREE.Group();
   private landuseMesh: THREE.Mesh | null = null;
   private landuseTex: THREE.DataTexture | null = null;
   private birdUniforms: { value: number } | null = null;
-  private birdPhases: Float32Array | null = null;
   private agents: Agent[] = [];
   private tmpObj = new THREE.Object3D();
   private tmpVec = new THREE.Vector3();
@@ -883,10 +892,7 @@ export class SimulationScene {
   }
 
   private buildBirds() {
-    // 몸통 + 뒤로 쓸린 날개 두 장으로 만든 새 실루엣. 날개 끝(aFlex=1)은 정점 셰이더에서 퍼덕인다.
-    const geo = makeBirdGeometry();
-    this.birdPhases = new Float32Array(BIRD_MAX);
-    geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(this.birdPhases, 1));
+    // 종군별로 실루엣이 다른 4개 InstancedMesh. 날개 끝(aFlex=1)은 정점 셰이더에서 퍼덕인다.
     const uTime = { value: 0 };
     this.birdUniforms = uTime;
     const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide });
@@ -909,12 +915,18 @@ export class SimulationScene {
           transformed.y += wing * 0.02 + wing * flap * 0.062;`,
         );
     };
-    mat.customProgramCacheKey = () => 'jeju-bird-flap-v1';
-    this.birdMesh = new THREE.InstancedMesh(geo, mat, BIRD_MAX);
-    this.birdMesh.count = 0;
-    this.birdMesh.frustumCulled = false;
-    this.birdMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.scene.add(this.birdMesh);
+    mat.customProgramCacheKey = () => 'jeju-bird-flap-v2';
+    for (const sp of BIRD_SPECIES) {
+      const geo = makeBirdGeometry(sp.id);
+      const phases = new Float32Array(BIRD_MAX);
+      geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+      const mesh = new THREE.InstancedMesh(geo, mat, BIRD_MAX);
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.scene.add(mesh);
+      this.birdGroups[sp.id] = { mesh, agents: [], phases };
+    }
   }
 
   // ────────────────────────────── 농지 · 사라질 농지 (WorldCover) ──────────────────────────────
@@ -1125,7 +1137,7 @@ export class SimulationScene {
     if (cutChanged || state.monthIdx !== this.prevMonth || this.agents.length === 0) {
       this.rebuildAgents(state);
     }
-    this.birdMesh.visible = state.layers.birds;
+    for (const sp of BIRD_SPECIES) this.birdGroups[sp.id].mesh.visible = state.layers.birds;
 
     this.rebuildLabels(state);
 
@@ -1448,8 +1460,6 @@ export class SimulationScene {
       else if (sp.id === 'resident') altBase = 6 + rng() * 26;
       else if (sp.id === 'gull') altBase = 8 + rng() * 48;
       else altBase = 12 + rng() * 80;
-      // 활주로·접근 구간(남북 ±7km, 좌우 ±2km)에 머무는 새는 '위험 조류'로 표시
-      const risky = Math.abs(hx) < 2.0 && hz > -7.0 && hz < 7.0;
       agents.push({
         species: sp.id,
         hx,
@@ -1459,40 +1469,23 @@ export class SimulationScene {
         altBase,
         phase: rng() * Math.PI * 2,
         phase2: rng() * Math.PI * 2,
-        scale: (0.6 + rng() * 0.42) * (risky ? 1.28 : 1.0),
-        risky,
+        scale: 0.6 + rng() * 0.42,
       });
     }
     this.agents = agents;
-    const colors = new Map<BirdId, THREE.Color>();
-    const danger = new THREE.Color('#ff2d3f');
-    const warn = new THREE.Color('#ff8a1f');
-    const white = new THREE.Color('#ffffff');
+    // 종군별로 나눠 각 실루엣 메시에 배치한다. (색은 매 프레임 항공기 접촉 여부에 따라 갱신)
     for (const sp of BIRD_SPECIES) {
-      // 일반 개체는 종 색을 살짝 밝게, 위험 조류는 붉은색으로 강조
-      colors.set(sp.id, new THREE.Color(sp.color).lerp(white, 0.1));
+      const grp = this.birdGroups[sp.id];
+      grp.agents = agents.filter((a) => a.species === sp.id);
+      for (let i = 0; i < grp.agents.length; i++) grp.phases[i] = grp.agents[i].phase;
+      grp.mesh.count = grp.agents.length;
+      const phaseAttr = grp.mesh.geometry.getAttribute('aPhase') as THREE.InstancedBufferAttribute;
+      phaseAttr.needsUpdate = true;
+      const white = new THREE.Color('#ffffff');
+      const base = new THREE.Color(sp.color).lerp(white, 0.1);
+      for (let i = 0; i < grp.agents.length; i++) grp.mesh.setColorAt(i, base);
+      if (grp.mesh.instanceColor) grp.mesh.instanceColor.needsUpdate = true;
     }
-    const dummy = this.tmpObj;
-    for (let i = 0; i < agents.length; i++) {
-      const ag = agents[i];
-      dummy.position.set(ag.hx, 0.3, ag.hz);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(ag.scale);
-      dummy.updateMatrix();
-      this.birdMesh.setMatrixAt(i, dummy.matrix);
-      if (this.birdPhases) this.birdPhases[i] = ag.phase;
-      if (ag.risky) {
-        const c = danger.clone().lerp(warn, (i % 5) / 10);
-        this.birdMesh.setColorAt(i, c);
-      } else {
-        this.birdMesh.setColorAt(i, colors.get(ag.species)!);
-      }
-    }
-    this.birdMesh.count = agents.length;
-    this.birdMesh.instanceMatrix.needsUpdate = true;
-    if (this.birdMesh.instanceColor) this.birdMesh.instanceColor.needsUpdate = true;
-    const phaseAttr = this.birdMesh.geometry.getAttribute('aPhase') as THREE.InstancedBufferAttribute;
-    phaseAttr.needsUpdate = true;
   }
 
   // ────────────────────────────── 숨골 · 침수 ──────────────────────────────
@@ -2004,6 +1997,7 @@ export class SimulationScene {
       this.applyEmphasis(viewDist);
       // 항공기
       const exag = state.exag;
+      this.aircraftPoses.length = 0;
       for (const a of this.aircraft) {
         const tau = (this.time + a.offset) % a.period;
         const p = aircraftPose(a.op, tau);
@@ -2015,29 +2009,48 @@ export class SimulationScene {
         if (dir.lengthSq() > 1e-8) {
           a.group.lookAt(p.x + dir.x, p.altM * 0.001 * exag + (ahead.altM - p.altM) * 0.001 * exag, p.z + dir.z);
         }
+        this.aircraftPoses.push({ x: p.x, z: p.z, altM: p.altM });
       }
 
-      // 조류 에이전트
+      // 조류 에이전트 — 종군별 실루엣으로 그리며, 항공기와 접촉 가능한 거리의 새만 붉게 강조
       if (this.birdUniforms) this.birdUniforms.value = this.time;
       if (state.layers.birds && this.agents.length) {
         const dummy = this.tmpObj;
-        for (let i = 0; i < this.agents.length; i++) {
-          const ag = this.agents[i];
-          const ang = ag.phase + this.time * ag.speed;
-          const rad = ag.radius * (1 + 0.35 * Math.sin(ang * 1.3 + ag.phase2));
-          const x = ag.hx + Math.cos(ang) * rad;
-          const z = ag.hz + Math.sin(ang) * rad;
-          const y = (ag.altBase + 9 * Math.sin(ang * 1.7 + ag.phase2)) * 0.001 * exag;
-          const tx = -Math.sin(ang) * ag.speed;
-          const tz = Math.cos(ang) * ag.speed;
-          dummy.position.set(x, Math.max(0.02, y), z);
-          // 살짝 기울이며 날갯짓(셰이더)과 함께 활공하는 느낌
-          dummy.rotation.set(Math.sin(this.time * 3 + ag.phase) * 0.08, Math.atan2(tx, tz), Math.sin(this.time * 7 + ag.phase) * 0.22);
-          dummy.scale.setScalar(ag.scale);
-          dummy.updateMatrix();
-          this.birdMesh.setMatrixAt(i, dummy.matrix);
+        const danger = new THREE.Color('#ff2d3f');
+        const warn = new THREE.Color('#ff8a1f');
+        const white = new THREE.Color('#ffffff');
+        for (const sp of BIRD_SPECIES) {
+          const grp = this.birdGroups[sp.id];
+          if (!grp.agents.length) continue;
+          const baseColor = new THREE.Color(sp.color).lerp(white, 0.1);
+          for (let i = 0; i < grp.agents.length; i++) {
+            const ag = grp.agents[i];
+            const ang = ag.phase + this.time * ag.speed;
+            const rad = ag.radius * (1 + 0.35 * Math.sin(ang * 1.3 + ag.phase2));
+            const x = ag.hx + Math.cos(ang) * rad;
+            const z = ag.hz + Math.sin(ang) * rad;
+            const altM = ag.altBase + 9 * Math.sin(ang * 1.7 + ag.phase2);
+            const y = altM * 0.001 * exag;
+            const tx = -Math.sin(ang) * ag.speed;
+            const tz = Math.cos(ang) * ag.speed;
+            dummy.position.set(x, Math.max(0.02, y), z);
+            // 살짝 기울이며 날갯짓(셰이더)과 함께 활공하는 느낌
+            dummy.rotation.set(Math.sin(this.time * 3 + ag.phase) * 0.08, Math.atan2(tx, tz), Math.sin(this.time * 7 + ag.phase) * 0.22);
+            dummy.scale.setScalar(ag.scale);
+            dummy.updateMatrix();
+            grp.mesh.setMatrixAt(i, dummy.matrix);
+            let near = false;
+            for (const ap of this.aircraftPoses) {
+              if (Math.abs(altM - ap.altM) <= BIRD_CONTACT_ALT_M && Math.hypot(x - ap.x, z - ap.z) <= BIRD_CONTACT_KM) {
+                near = true;
+                break;
+              }
+            }
+            grp.mesh.setColorAt(i, near ? danger.clone().lerp(warn, (i % 5) / 10) : baseColor);
+          }
+          grp.mesh.instanceMatrix.needsUpdate = true;
+          if (grp.mesh.instanceColor) grp.mesh.instanceColor.needsUpdate = true;
         }
-        this.birdMesh.instanceMatrix.needsUpdate = true;
       }
 
       // 장애물 마커 펄스
@@ -2272,7 +2285,9 @@ export class SimulationScene {
     const showHeat = st.layers.heatmap && dist < 46 && (!isBirdEmp || emp === 'heat');
     if (this.heatPoints) this.heatPoints.visible = showHeat;
     this.hazardGroup.visible = !!st.layers.heatmap && (!isBirdEmp || emp === 'hazards');
-    this.birdMesh.visible = st.layers.birds && dist < 46 && (!isBirdEmp || emp === 'birds');
+    for (const sp of BIRD_SPECIES) {
+      this.birdGroups[sp.id].mesh.visible = st.layers.birds && dist < 46 && (!isBirdEmp || emp === 'birds');
+    }
 
     // 숨골·침수 레이어
     const showMarkers = st.layers.sumgol && (!isFloodEmp || emp === 'buried' || emp === 'keep' || emp === 'stream');
@@ -2367,10 +2382,20 @@ function decodeBase64Bytes(b64: string): Uint8Array {
 }
 
 /**
- * 새 실루엣 지오메트리: 가는 몸통(머리·등·배·꼬리) + 뒤로 쓸리고 끝이 뾰족한 날개 두 장.
+ * 종군별 새 실루엣 지오메트리 (v0.13).
+ *  - gull: 길고 뒤로 쓸린 날씬한 날개(활공형)
+ *  - migrant: 긴 목·몸통, 앞뒤로 곧게 뻗은 직선 날개(도요·오리형)
+ *  - resident: 짧고 둥근 몸통, 짧은 둥근 날개와 부채꼬리(소형 텃새형)
+ *  - raptor: 넓은 몸통과 폭 넓은 직사각형 날개(맹금형)
  * 로컬 +z가 진행 방향, x가 날개폭. aFlex는 날개 퍼덕임 진폭(0=몸통·날개 뿌리, 1=날개 끝).
  */
-function makeBirdGeometry(): THREE.BufferGeometry {
+function makeBirdGeometry(kind: BirdId): THREE.BufferGeometry {
+  const prof = {
+    gull: { nose: 0.09, tail: -0.088, bw: 0.022, bh: 0.022, span: 0.132, sweep: 0.06, chord: [0.08, 0.072, 0.014], waist: [0.06, 0.074], fan: 0 },
+    migrant: { nose: 0.132, tail: -0.108, bw: 0.019, bh: 0.019, span: 0.118, sweep: 0.02, chord: [0.07, 0.078, 0.034], waist: [0.06, 0.085], fan: 0 },
+    resident: { nose: 0.07, tail: -0.07, bw: 0.025, bh: 0.024, span: 0.092, sweep: 0.012, chord: [0.072, 0.064, 0.036], waist: [0.055, 0.058], fan: 0.04 },
+    raptor: { nose: 0.082, tail: -0.072, bw: 0.03, bh: 0.026, span: 0.172, sweep: 0.008, chord: [0.092, 0.1, 0.056], waist: [0.07, 0.095], fan: 0.028 },
+  }[kind];
   const pos: number[] = [];
   const flex: number[] = [];
   type V = [number, number, number];
@@ -2379,13 +2404,13 @@ function makeBirdGeometry(): THREE.BufferGeometry {
     flex.push(fa, fb, fc);
   };
   // 몸통: 앞(머리) → 뒤(꼬리)로 이어지는 다이아몬드 단면
-  const nose: V = [0, 0.002, 0.09];
-  const tail: V = [0, 0.006, -0.088];
+  const nose: V = [0, 0.002, prof.nose];
+  const tail: V = [0, 0.006, prof.tail];
   const ring: V[] = [
-    [0, 0.022, 0.004], // 등
-    [0.022, 0.002, 0.002], // 오른쪽
-    [0, -0.014, 0.004], // 배
-    [-0.022, 0.002, 0.002], // 왼쪽
+    [0, prof.bh, 0.004], // 등
+    [prof.bw, 0.002, 0.002], // 오른쪽
+    [0, -prof.bh * 0.65, 0.004], // 배
+    [-prof.bw, 0.002, 0.002], // 왼쪽
   ];
   for (let i = 0; i < 4; i++) {
     const a = ring[i];
@@ -2393,19 +2418,29 @@ function makeBirdGeometry(): THREE.BufferGeometry {
     tri(nose, 0, b, 0, a, 0);
     tri(tail, 0, a, 0, b, 0);
   }
-  // 날개: 세 단면(뿌리·중간·끝)의 앞전/뒷전을 이은 2개의 사각형
+  // 꼬리 부채(텃새·맹금): 꼬리 끝에서 뒤로 펼쳐지는 납작한 삼각형
+  if (prof.fan > 0) {
+    const tz = prof.tail + 0.012;
+    const t0: V = [0, 0.004, tz];
+    const l: V = [-prof.fan, 0.004, tz - 0.055];
+    const r: V = [prof.fan, 0.004, tz - 0.055];
+    tri(t0, 0, l, 0, r, 0);
+    tri(t0, 0, r, 0, l, 0);
+  }
+  // 날개: 뿌리·중간·끝 3단면. 종군별 날개폭·후퇴각·시위길이·끝 모양이 다르다.
+  const F = [0, 0.62, 1];
+  const xs = [0.008, prof.waist[0], prof.span];
   for (const s of [-1, 1]) {
-    const L: V[] = [
-      [0.008 * s, 0.005, 0.042],
-      [0.06 * s, 0.009, 0.03],
-      [0.13 * s, 0.005, -0.026],
-    ];
-    const T: V[] = [
-      [0.008 * s, 0.005, -0.038],
-      [0.058 * s, 0.009, -0.046],
-      [0.134 * s, 0.005, -0.036],
-    ];
-    const F = [0, 0.62, 1];
+    const L: V[] = [];
+    const T: V[] = [];
+    for (let k = 0; k < 3; k++) {
+      const f = k === 0 ? 0 : k === 1 ? prof.waist[1] / prof.span : 1;
+      const x = xs[k] * s;
+      const y = 0.005 + (kind === 'raptor' ? 0.008 : 0.003) * f;
+      const zc = k === 0 ? 0.002 : -prof.sweep * Math.pow(f, 1.3) + (kind === 'resident' ? 0.012 * f : 0);
+      L.push([x, y, zc + prof.chord[k] * 0.5]);
+      T.push([x, y, zc - prof.chord[k] * 0.5]);
+    }
     for (let k = 0; k < 2; k++) {
       tri(L[k], F[k], T[k], F[k], L[k + 1], F[k + 1]);
       tri(L[k + 1], F[k + 1], T[k], F[k], T[k + 1], F[k + 1]);

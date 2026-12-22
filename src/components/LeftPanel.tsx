@@ -28,6 +28,8 @@ interface Props {
   sumgolResult: SumgolResult;
   /** 현재 분석 주제 — 주제에 맞는 레이어·설정만 보여준다 */
   topic: Topic;
+  /** 동시에 켜진 분석 주제 목록(복수 선택) */
+  topics: Topic[];
   /** 시나리오 카드의 ⓘ 버튼 → 상세 카드 열기 */
   onSelectInfo: (infoId: string) => void;
   /** 모바일 바텀 시트 닫기 / 데스크톱 패널 접기 */
@@ -40,7 +42,7 @@ const LAYER_META: { key: keyof LayerState; label: string; hint: string; dot: str
   { key: 'ols', label: '장애물 제한표면 (OLS)', hint: '수평표면 99m·반경 4km, 접근표면', dot: '#fbbf24' },
   { key: 'paths', label: '비행경로 · 항공기', hint: '접근(하늘색) / 출발(주황)', dot: '#38bdf8' },
   { key: 'heatmap', label: '위험 히트맵', hint: '경로 주변 국소 기대 충돌 밀도', dot: 'linear-gradient(135deg,#22d3ee,#fde047,#ef4444)' },
-  { key: 'birds', label: '조류 에이전트', hint: '종별 색상, 개체 수는 과장', dot: '#a3e635' },
+  { key: 'birds', label: '조류 에이전트', hint: '종군별 모양·색상, 개체 수는 과장', dot: '#a3e635' },
   { key: 'hotspots', label: '조류 서식지·핫스폿 라벨', hint: '이름이 붙은 서식지 6곳 · 모두 모식 범위', dot: '#5eead4' },
   { key: 'sumgol', label: '숨골 · 침수 수면', hint: '숨골 표식, 온평천(모식), 저지대 침수', dot: '#3b82f6' },
   { key: 'labels', label: '오름 · 시설 라벨', hint: '오름 상태와 절취 깊이 표시', dot: '#e6edf7' },
@@ -74,6 +76,7 @@ export function LeftPanel({
   onRainfall,
   sumgolResult,
   topic,
+  topics,
   onSelectInfo,
   onClose,
 }: Props) {
@@ -83,16 +86,21 @@ export function LeftPanel({
   // KDI 방식은 '검토 대상 10곳'을 모두 깎는 것이 아니라, 단순화 OLS를 넘는 오름만 절취한다(은월봉은 허용고도 아래 → 영향 없음).
   const olsCut = ols.stats.filter((s) => s.status === 'cut').length;
   const olsClearNames = ols.stats.filter((s) => s.status !== 'cut').map((s) => s.name);
-  // 버드스트라이크 주제에서는 숨골 레이어를, 숨골·침수 주제에서는 조류 레이어를 숨긴다
+  // 켜진 분석 주제에 맞는 레이어만 목록에 보여준다(복수 선택 시 해당 레이어 모두 표시)
+  const hasBirds = topics.includes('birds');
+  const hasFlood = topics.includes('flood');
   const maxVillageCrop = Math.max(...CROPLAND_STATS.byVillage.map((v) => v.areaKm2));
-  const visibleLayers = LAYER_META.filter((l) =>
-    topic === 'flood' ? l.key !== 'heatmap' && l.key !== 'birds' && l.key !== 'hotspots' : l.key !== 'sumgol',
-  );
+  const visibleLayers = LAYER_META.filter((l) => {
+    if (l.key === 'heatmap' || l.key === 'birds' || l.key === 'hotspots') return hasBirds;
+    if (l.key === 'sumgol') return hasFlood;
+    return true;
+  });
+  const panelTitle = topics.length > 1 ? '복합 분석' : topic === 'flood' ? '숨골·침수' : topic === 'oreum' ? '오름 절취' : '버드스트라이크';
 
   return (
     <aside className="panel panel-left">
       <div className="sheet-head">
-        <b>설정 · {topic === 'flood' ? '숨골·침수' : '버드스트라이크'}</b>
+        <b>설정 · {panelTitle}</b>
         <button className="sheet-close" onClick={onClose} aria-label="설정 닫기">
           <span className="sc-mobile">✕ 닫기</span>
           <span className="sc-desktop">◀ 접기</span>
@@ -254,7 +262,7 @@ export function LeftPanel({
         </p>
       </section>
 
-      {topic === 'flood' && (
+      {hasFlood && (
         <section className="panel-section">
           <div className="section-head">
             <h2>숨골 · 침수 시나리오</h2>

@@ -5,10 +5,11 @@ import { InfoDrawer } from './components/InfoDrawer';
 import { IslandPanel } from './components/IslandPanel';
 import { LeftPanel } from './components/LeftPanel';
 import { MobileBar } from './components/MobileBar';
+import { OreumPanel } from './components/OreumPanel';
 import { MethodModal } from './components/MethodModal';
 import { RightPanel, type ChartDatum } from './components/RightPanel';
 import { Timeline } from './components/Timeline';
-import { TopBar, detailViewsFor, type AppMode, type Topic } from './components/TopBar';
+import { TOPIC_SHORT, TopBar, detailViewsFor, type AppMode, type Topic } from './components/TopBar';
 import { MapHint, TopicBar } from './components/TopicBar';
 import { TourBubble } from './components/TourBubble';
 import { TOUR_STEPS, buildInfoCard, type InfoContext } from './content/explain';
@@ -34,7 +35,7 @@ const INITIAL_LAYERS: LayerState = {
 };
 
 /** 분석 주제별 기본 시점 프리셋 */
-const TOPIC_VIEW: Record<Topic, ViewPreset> = { birds: 'birds', flood: 'flood' };
+const TOPIC_VIEW: Record<Topic, ViewPreset> = { oreum: 'oreums', birds: 'birds', flood: 'flood' };
 const isDesktopLayout = () => typeof window !== 'undefined' && window.innerWidth > 1120;
 const NO_DAESUSAN_IDS = ALL_OREUM_IDS.filter((id) => id !== 'daesusan');
 function riskLevelLabel(v: number): string {
@@ -76,8 +77,10 @@ export default function App() {
   const [rightOpen, setRightOpen] = useState(isDesktopLayout);
   const [hiddenDrainMode, setHiddenDrainMode] = useState<HiddenDrainMode>('buried');
   const [rainfallMm, setRainfallMm] = useState(100);
-  // 상세 모드의 분석 주제 — 버드스트라이크와 숨골·침수는 서로 다른 모델이므로 한 번에 하나만 표시한다
-  const [topic, setTopic] = useState<Topic>('birds');
+  // 상세 모드의 분석 주제 — 오름 절취·버드스트라이크·숨골·침수를 각각 켜고 끌 수 있고, 여러 주제를 동시에 켤 수 있다.
+  // 배열의 마지막 항목이 오른쪽 분석 패널에 표시되는 '기본 주제'다.
+  const [topics, setTopics] = useState<Topic[]>(['birds']);
+  const topic: Topic = topics[topics.length - 1];
   const [floodAnimKey, setFloodAnimKey] = useState(0);
   // 모바일: 시점 선택 바텀 시트
   const [viewsOpen, setViewsOpen] = useState(false);
@@ -99,6 +102,8 @@ export default function App() {
   islandFocusRef.current = islandFocus;
   const topicRef = useRef(topic);
   topicRef.current = topic;
+  const topicsRef = useRef(topics);
+  topicsRef.current = topics;
   // 상세 씬이 새로 만들어질 때 적용할 시점(투어·진입 시 요청한 시점이 주제 기본 시점보다 우선)
   const pendingViewRef = useRef<ViewPreset | null>(null);
 
@@ -112,17 +117,18 @@ export default function App() {
   );
   const presetKey: PresetKey | 'custom' = cutIds.length === 0 ? 'none' : cutIds.length === ALL_OREUM_IDS.length ? 'ols' : 'custom';
   const isNoDaesusan = presetKey === 'custom' && cutIds.length === ALL_OREUM_IDS.length - 1 && !cutIds.includes('daesusan');
-  // 주제에 맞지 않는 레이어는 씬에 넘기기 전에 강제로 끈다(겹침 방지)
-  const effectiveLayers = useMemo<LayerState>(
-    () => ({
+  // 켜진 주제에 해당하는 레이어만 씬에 넘긴다(복수 주제는 각 레이어를 동시에 표시).
+  const effectiveLayers = useMemo<LayerState>(() => {
+    const hasBirds = topics.includes('birds');
+    const hasFlood = topics.includes('flood');
+    return {
       ...layers,
-      sumgol: topic === 'flood' && layers.sumgol,
-      heatmap: topic === 'birds' && layers.heatmap,
-      birds: topic === 'birds' && layers.birds,
-      hotspots: topic === 'birds' && layers.hotspots,
-    }),
-    [layers, topic],
-  );
+      sumgol: hasFlood && layers.sumgol,
+      heatmap: hasBirds && layers.heatmap,
+      birds: hasBirds && layers.birds,
+      hotspots: hasBirds && layers.hotspots,
+    };
+  }, [layers, topics]);
 
   const chart = useMemo<ChartDatum[]>(
     () =>
@@ -188,7 +194,7 @@ export default function App() {
   }, [engine, scenario, fields, cutIds, presetKey, isNoDaesusan, monthIdx, hour, hiddenDrainMode, rainfallMm]);
 
   if (import.meta.env.DEV) {
-    (window as unknown as { __sim?: unknown }).__sim = { engine, scenario, risk, fields, chart, presetKey, sumgolResult, mode, topic, infoCard, compareColumns };
+    (window as unknown as { __sim?: unknown }).__sim = { engine, scenario, risk, fields, chart, presetKey, sumgolResult, mode, topic, topics, infoCard, compareColumns };
   }
 
   // ── 상세 씬: 상세 모드일 때만 생성 ────────────────────────────
@@ -317,25 +323,50 @@ export default function App() {
     if (m === 'detail') setView(TOPIC_VIEW[topicRef.current]);
   }, [closeSheetsForSmall]);
 
-  /** 분석 주제 전환: 한 주제의 시각화·패널만 보이게 하고, 주제에 맞는 시점으로 이동 */
+  /** 분석 주제 켜기/끄기 — 여러 주제를 동시에 켤 수 있고, 마지막에 켠 주제가 기본 패널이 된다 */
   const handleTopic = useCallback((t: Topic) => {
-    setTopic(t);
-    setView(TOPIC_VIEW[t]);
+    const cur = topicsRef.current;
+    const isOn = cur.includes(t);
+    if (isOn && cur.length === 1) return; // 최소 한 주제는 켜 둔다
+    const next = isOn ? cur.filter((x) => x !== t) : [...cur, t];
+    setTopics(next);
+    topicsRef.current = next;
+    const primary = next[next.length - 1];
+    setView(TOPIC_VIEW[primary]);
     setViewsOpen(false);
     setTourStep(null);
     setInfoId(null);
     setEmphasize(null);
     setEmphPinned(null);
     setHintVisible(true);
-    pendingViewRef.current = TOPIC_VIEW[t];
-    sceneRef.current?.setView(TOPIC_VIEW[t]);
-    if (t === 'flood') setFloodAnimKey((k) => k + 1);
-    if (t === 'birds') {
-      // 버드스트라이크로 돌아오면 히트맵·조류 레이어를 켜 둔 상태로 보여준다
-      setLayers((prev) => ({ ...prev, heatmap: true, birds: true, hotspots: true }));
-    } else {
-      setLayers((prev) => ({ ...prev, sumgol: true }));
-    }
+    pendingViewRef.current = TOPIC_VIEW[primary];
+    sceneRef.current?.setView(TOPIC_VIEW[primary]);
+    if (!isOn && t === 'flood') setFloodAnimKey((k) => k + 1);
+    setLayers((prev) => {
+      const nl = { ...prev };
+      if (next.includes('birds')) {
+        nl.heatmap = true;
+        nl.birds = true;
+        nl.hotspots = true;
+      }
+      if (next.includes('flood')) nl.sumgol = true;
+      if (next.includes('oreum')) {
+        nl.cutColors = true;
+        nl.ghost = true;
+        nl.ols = true;
+        nl.labels = true;
+      }
+      return nl;
+    });
+  }, []);
+
+  /** 패널 탭 전환: 활성 주제는 그대로 두고 오른쪽 패널에 보여 줄 주제만 바꾼다(카메라는 유지) */
+  const handleSwitchTopic = useCallback((t: Topic) => {
+    const cur = topicsRef.current;
+    if (!cur.includes(t) || cur[cur.length - 1] === t) return;
+    const next = [...cur.filter((x) => x !== t), t];
+    setTopics(next);
+    topicsRef.current = next;
   }, []);
 
   const handleReplayFlood = useCallback(() => {
@@ -397,7 +428,8 @@ export default function App() {
       const tp = step.topic ?? 'birds';
       const v = (step.view ?? TOPIC_VIEW[tp]) as ViewPreset;
       setMode('detail');
-      setTopic(tp);
+      setTopics([tp]);
+      topicsRef.current = [tp];
       topicRef.current = tp;
       setView(v);
       pendingViewRef.current = v;
@@ -423,6 +455,7 @@ export default function App() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '1') handleMode('island');
       else if (e.key === '2') handleMode('detail');
+      else if (e.key === 'o' || e.key === 'O') handleTopic('oreum');
       else if (e.key === 'b' || e.key === 'B') handleTopic('birds');
       else if (e.key === 'f' || e.key === 'F') handleTopic('flood');
       else if (e.key === 'Escape') {
@@ -475,7 +508,7 @@ export default function App() {
   const handleExportCsv = useCallback(() => {
     const lines: string[][] = [];
     lines.push(['구분', '값']);
-    lines.push(['분석_주제', topic === 'birds' ? '버드스트라이크' : '숨골·침수']);
+    lines.push(['분석_주제', topics.map((t) => TOPIC_SHORT[t]).join(' + ')]);
     lines.push(['시나리오', presetKey === 'none' ? '최소 절취' : presetKey === 'ols' ? 'KDI 방식(10곳)' : `사용자 선택(${cutIds.length}곳)`]);
     lines.push(['기준월', MONTHS[monthIdx], '기준시각', `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`]);
     lines.push(['총_절취량_m3', scenario.totalCutM3.toFixed(0), '부지_절취_m3', scenario.footprintCutM3.toFixed(0), '오름_절취_m3', scenario.oreumCutM3.toFixed(0), '부지_성토_m3', scenario.totalFillM3.toFixed(0)]);
@@ -511,7 +544,7 @@ export default function App() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-  }, [topic, presetKey, cutIds.length, monthIdx, hour, scenario, risk, hiddenDrainMode, rainfallMm, sumgolResult]);
+  }, [topics, presetKey, cutIds.length, monthIdx, hour, scenario, risk, hiddenDrainMode, rainfallMm, sumgolResult]);
 
   const handleLayer = useCallback((key: keyof LayerState) => {
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -541,6 +574,7 @@ export default function App() {
         mode={mode}
         onMode={handleMode}
         topic={topic}
+        topics={topics}
         view={view}
         onView={handleView}
         autoRotate={autoRotate}
@@ -556,8 +590,8 @@ export default function App() {
 
       {mode === 'detail' && (
         <>
-          <TopicBar topic={topic} onTopic={handleTopic} />
-          {hintVisible && <MapHint topic={topic} monthIdx={monthIdx} />}
+          <TopicBar topics={topics} onTopic={handleTopic} />
+          {hintVisible && <MapHint topics={topics} topic={topic} monthIdx={monthIdx} />}
           {!hintVisible && (
             <button className="hint-help" onClick={() => setHintVisible(true)} aria-label="지도 기호 안내 다시 보기" title="지도 기호 안내 다시 보기">
               지도 읽는 법
@@ -569,17 +603,21 @@ export default function App() {
       {/* 데스크톱 전용: 접힌 패널을 다시 여는 가장자리 탭(오른쪽 탭은 핵심 KPI 배지 겸용) */}
       {!leftOpen && (
         <button className="panel-tab tab-left" onClick={() => setLeftOpen(true)} title="왼쪽 패널 펼치기">
-          ▸ {mode === 'island' ? '장소 안내' : topic === 'flood' ? '설정 · 숨골' : '설정 · 시나리오'}
+          ▸ {mode === 'island' ? '장소 안내' : topics.length > 1 ? '설정 · 복합' : topic === 'flood' ? '설정 · 숨골' : topic === 'oreum' ? '설정 · 오름' : '설정 · 시나리오'}
         </button>
       )}
       {mode === 'detail' && !rightOpen && (
         <button className="panel-tab tab-right" onClick={() => setRightOpen(true)} title="오른쪽 분석 패널 펼치기">
           <span className="tab-kpi">
-            {topic === 'birds'
-              ? `${risk.expectedPer10k.toFixed(1)}건 · ${riskLevelLabel(risk.expectedPer10k)}`
-              : sumgolResult.floodedAreaKm2 > 0.005
-                ? `${sumgolResult.floodedAreaKm2.toFixed(2)}㎢ 침수`
-                : '침수 없음'}
+            {topics.length > 1
+              ? '복합 분석'
+              : topic === 'birds'
+                ? `${risk.expectedPer10k.toFixed(1)}건 · ${riskLevelLabel(risk.expectedPer10k)}`
+                : topic === 'oreum'
+                  ? `${scenario.stats.filter((s) => s.status === 'cut').length}곳 절취 · ${formatVolume(scenario.oreumCutM3)}`
+                  : sumgolResult.floodedAreaKm2 > 0.005
+                    ? `${sumgolResult.floodedAreaKm2.toFixed(2)}㎢ 침수`
+                    : '침수 없음'}
           </span>
           ◂ 분석
         </button>
@@ -619,6 +657,7 @@ export default function App() {
               onRainfall={setRainfallMm}
               sumgolResult={sumgolResult}
               topic={topic}
+              topics={topics}
               onSelectInfo={handleSelectInfo}
               onClose={() => setLeftOpen(false)}
             />
@@ -645,8 +684,11 @@ export default function App() {
                 onLegendHover={handleLegendHover}
                 onLegendClick={handleLegendClick}
                 onClose={() => setRightOpen(false)}
+                topics={topics}
+                activeTopic={topic}
+                onSwitchTopic={handleSwitchTopic}
               />
-            ) : (
+            ) : topic === 'flood' ? (
               <FloodPanel
                 mode={hiddenDrainMode}
                 rainfallMm={rainfallMm}
@@ -661,6 +703,23 @@ export default function App() {
                 emphasize={emphasize}
                 onLegendHover={handleLegendHover}
                 onLegendClick={handleLegendClick}
+                onClose={() => setRightOpen(false)}
+                topics={topics}
+                activeTopic={topic}
+                onSwitchTopic={handleSwitchTopic}
+              />
+            ) : (
+              <OreumPanel
+                scenario={scenario}
+                presetKey={presetKey}
+                isNoDaesusan={isNoDaesusan}
+                selectedId={selectedId}
+                onSelect={handleSelect}
+                onToggleCut={handleToggleCut}
+                onSelectInfo={handleSelectInfo}
+                topics={topics}
+                activeTopic={topic}
+                onSwitchTopic={handleSwitchTopic}
                 onClose={() => setRightOpen(false)}
               />
             )}
@@ -681,6 +740,7 @@ export default function App() {
       <MobileBar
         mode={mode}
         topic={topic}
+        topics={topics}
         leftOpen={leftOpen}
         rightOpen={rightOpen}
         viewsOpen={viewsOpen}

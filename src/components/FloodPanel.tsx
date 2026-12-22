@@ -3,6 +3,8 @@ import { fmtHour, heroLineFlood, scenarioLabel } from '../content/explain';
 import { FLOOD_ASSUMPTIONS, SUMGGOL_FACTS } from '../data/sumgol';
 import { formatVolume } from '../sim/scenario';
 import type { HiddenDrainMode, SumgolResult } from '../sim/sumgol';
+import { PanelTabs } from './TopicBar';
+import type { Topic } from './TopBar';
 
 interface Props {
   mode: HiddenDrainMode;
@@ -21,6 +23,9 @@ interface Props {
   onLegendHover: (key: string | null) => void;
   onLegendClick: (key: string) => void;
   onClose?: () => void;
+  topics?: Topic[];
+  activeTopic?: Topic;
+  onSwitchTopic?: (t: Topic) => void;
 }
 
 const FLOOD_LEGEND: { key: string; swatch: string; title: string; desc: string }[] = [
@@ -47,6 +52,9 @@ export function FloodPanel({
   onLegendHover,
   onLegendClick,
   onClose,
+  topics,
+  activeTopic,
+  onSwitchTopic,
 }: Props) {
   const flooded = result.floodedAreaKm2 > 0.005 && result.maxDepthM > 0.02;
   const maxDepth = Math.max(1, ...result.zones.map((z) => z.maxDepthM));
@@ -63,6 +71,7 @@ export function FloodPanel({
           <span className="sc-desktop">접기 ▶</span>
         </button>
       </div>
+      {topics && activeTopic && onSwitchTopic && <PanelTabs topics={topics} active={activeTopic} onSwitch={onSwitchTopic} />}
 
       <section className="panel-section">
         <div className="kpi-top">

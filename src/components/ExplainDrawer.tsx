@@ -36,7 +36,7 @@ export function ExplainDrawer({ open, topic, columns, onClose, onStartTour, onOp
   const [tab, setTab] = useState<TabId>('guide');
   if (!open) return null;
   const pr = PRINCIPLES[topic];
-  const topicName = topic === 'birds' ? '버드스트라이크' : '숨골 · 침수';
+  const topicName = topic === 'birds' ? '버드스트라이크' : topic === 'oreum' ? '오름 절취' : '숨골 · 침수';
   return (
     <>
       <div className="explain-scrim" onClick={onClose} />
