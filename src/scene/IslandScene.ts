@@ -590,13 +590,30 @@ export class IslandScene {
       setOpacity(el, '0');
       el.classList.remove('has-leader');
     };
-    const order = [...this.labels].sort((a, b) => {
-      const rank = (l: IslandLabel) => (l.id === 'distance' || l.id === 'area' ? 0 : l.siteId === this.selected ? 1 : l.siteId === 'airport2' ? 2 : l.siteId === 'jeju-airport' ? 3 : 4);
-      return rank(a) - rank(b);
-    });
+    // 모바일(좁은 화면)에서는 라벨이 작아지므로(부제 숨김·폰트 축소) 충돌 판정 크기도 함께 줄인다
+    const compact = w < 700;
+    const rank = (l: IslandLabel): number => {
+      const isFixed = l.id === 'distance' || l.id === 'area';
+      if (compact) {
+        // 좁은 화면에서는 핵심 장소(선택 장소 → 제2공항 → 한라산 → 제주공항 → 거리 → 성산·하도종달) 순으로 자리를 잡는다
+        if (isFixed) return 4;
+        if (l.siteId === this.selected) return 0;
+        if (l.siteId === 'airport2') return 1;
+        if (l.siteId === 'hallasan') return 2;
+        if (l.siteId === 'jeju-airport') return 3;
+        if (l.siteId === 'seongsan' || l.siteId === 'hado') return 5;
+        return 6;
+      }
+      if (isFixed) return 0;
+      if (l.siteId === this.selected) return 1;
+      if (l.siteId === 'airport2') return 2;
+      if (l.siteId === 'jeju-airport') return 3;
+      return 4;
+    };
+    const order = [...this.labels].sort((a, b) => rank(a) - rank(b));
     const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
     // 화면 가장자리 여백(모바일은 하단 액션 바 높이만큼 더 비운다)
-    const edgeBottom = w < 700 ? 66 : 8;
+    const edgeBottom = compact ? 66 : 8;
     for (const l of order) {
       v.set(l.x, l.y, l.z).project(this.camera);
       if (!(v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.06)) {
@@ -607,8 +624,15 @@ export class IslandScene {
       const py = ((1 - v.y) / 2) * h;
       const isFixed = !!l.fixed;
       const isArea = l.id === 'area';
-      const lw = isArea ? 164 : isFixed ? 110 : l.siteId === 'airport2' || l.siteId === 'jeju-airport' ? 170 : 130;
-      const lh = isArea ? 22 : isFixed ? 22 : 36;
+      let lw: number;
+      if (isArea) lw = 164;
+      else if (isFixed) lw = compact ? 92 : 110;
+      else if (compact) {
+        // 제목 글자 수에 맞춘 실제 모바일 라벨 폭(약 9.5px/글자 + 좌우 패딩)
+        const len = l.el.querySelector('.lbl-title')?.textContent?.length ?? 4;
+        lw = Math.max(44, len * 9.8 + 14);
+      } else lw = l.siteId === 'airport2' || l.siteId === 'jeju-airport' ? 170 : 130;
+      const lh = isArea ? 22 : isFixed ? 22 : compact ? 21 : 36;
       // 라벨은 항상 마커(기준점) 바로 위에 붙는다.
       // 화면 밖으로 반쯤 걸치거나 마커가 화면 가장자리에 걸친 경우에는 억지로 끌어오지 않고 숨긴다
       // (끌어오면 라벨이 마커에서 떨어져 '따로 노는' 것처럼 보이기 때문).

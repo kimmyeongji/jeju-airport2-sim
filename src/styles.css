@@ -4574,3 +4574,22 @@ details.fold[open] > summary {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+
+
+/* 모바일 제주 전도: 라벨이 섬보다 커지지 않도록 부제를 숨기고 작게 표시 */
+@media (max-width: 640px) {
+  .island-label-layer .island-label {
+    padding: 3px 7px 4px;
+    border-left-width: 2px;
+  }
+  .island-label-layer .island-label .lbl-sub {
+    display: none;
+  }
+  .island-label-layer .island-label .lbl-title {
+    font-size: 9.5px;
+  }
+  .island-label-layer .island-label.island-distance,
+  .island-label-layer .island-label.island-area {
+    padding: 2px 6px 3px;
+  }
+}
