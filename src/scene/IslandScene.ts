@@ -113,6 +113,12 @@ interface IslandLabel {
   pw: number;
   ph: number;
   fixed?: boolean; // 고정 라벨(상세 분석 영역) — 값이 클수록 나중에 배치되며 declutter로 숨기지 않는다
+  /** 라벨이 가리키는 실제 위치(마커 상단)의 월드 좌표 — 실선 지시선의 끝점 */
+  mx: number;
+  my: number;
+  mz: number;
+  /** 지시선·점 색(장소 색) */
+  color: string;
 }
 
 const FOCUS: Record<string, { pos: [number, number, number]; target: [number, number, number] }> = {
@@ -137,6 +143,7 @@ export class IslandScene {
   private markerGroups = new Map<string, THREE.Group>();
   private markerRings = new Map<string, THREE.Mesh>();
   private tmpVec = new THREE.Vector3();
+  private tmpVec2 = new THREE.Vector3();
   private viewW = 1;
   private viewH = 1;
   private lastCamKey = '';
@@ -450,7 +457,23 @@ export class IslandScene {
       el.style.pointerEvents = 'none';
       this.labelLayer.appendChild(el);
       const ly = terrainY(x, z) + 0.05 + h + 0.55;
-      this.labels.push({ id: site.id, siteId: site.id, el, x, y: ly, z, pw: 0, ph: 0 });
+      const ballR = isMajor ? 0.55 : 0.4;
+      // 지시선 끝점: 장소 마커(공 모양)의 윗면 살짝 위
+      const markerTopY = terrainY(x, z) + 0.05 + h + ballR + 0.08;
+      this.labels.push({
+        id: site.id,
+        siteId: site.id,
+        el,
+        x,
+        y: ly,
+        z,
+        mx: x,
+        my: markerTopY,
+        mz: z,
+        color: site.color ?? '#cbd5e1',
+        pw: 0,
+        ph: 0,
+      });
       const pick = new THREE.Mesh(pickGeo, pickMat);
       pick.position.set(x, ly + 0.75, z);
       pick.scale.set(isMajor ? 4.8 : 4.2, 2.9, 4.2);
@@ -464,7 +487,7 @@ export class IslandScene {
       el.innerHTML = `<span class="lbl-title">${this.extraDistanceLabel.text}</span>`;
       el.style.pointerEvents = 'none';
       this.labelLayer.appendChild(el);
-      this.labels.push({ id: 'distance', siteId: '', el, x: this.extraDistanceLabel.x, y: this.extraDistanceLabel.y, z: this.extraDistanceLabel.z, pw: 0, ph: 0, fixed: true });
+      this.labels.push({ id: 'distance', siteId: '', el, x: this.extraDistanceLabel.x, y: this.extraDistanceLabel.y, z: this.extraDistanceLabel.z, mx: 0, my: 0, mz: 0, color: '#cbd5e1', pw: 0, ph: 0, fixed: true });
     }
     // 상세 분석 영역 라벨은 넉넉한 화면(가로)에서만 — 좁은 화면에서는 경계선만 보여준다
     if (this.extraAreaLabel && this.container.clientWidth / Math.max(1, this.container.clientHeight) >= 0.8) {
@@ -473,7 +496,7 @@ export class IslandScene {
       el.innerHTML = `<span class="lbl-title">${this.extraAreaLabel.text}</span>`;
       el.style.pointerEvents = 'none';
       this.labelLayer.appendChild(el);
-      this.labels.push({ id: 'area', siteId: '', el, x: this.extraAreaLabel.x, y: this.extraAreaLabel.y, z: this.extraAreaLabel.z, pw: 0, ph: 0, fixed: true });
+      this.labels.push({ id: 'area', siteId: '', el, x: this.extraAreaLabel.x, y: this.extraAreaLabel.y, z: this.extraAreaLabel.z, mx: 0, my: 0, mz: 0, color: '#f0abfc', pw: 0, ph: 0, fixed: true });
     }
   }
 
@@ -579,6 +602,7 @@ export class IslandScene {
     const h = this.viewH;
     const cam = this.camera;
     const v = this.tmpVec;
+    const mv = this.tmpVec2;
     // 스타일 쓰기는 값이 바뀐 경우에만 한다(매 프레임 계산하되 DOM 비용은 최소화)
     const setOpacity = (el: HTMLDivElement, op: string) => {
       if (el.style.opacity !== op) el.style.opacity = op;
@@ -662,13 +686,18 @@ export class IslandScene {
       setOpacity(l.el, '');
       if (l.el.style.pointerEvents !== 'none') l.el.style.pointerEvents = 'none';
       setTransform(l.el, `translate(-50%, -100%) translate(${px.toFixed(1)}px, ${(py + off).toFixed(1)}px)`);
-      // 기준점보다 위로 올라간 라벨은 얇은 지시선으로 마커와 이어 준다
-      if (off < -6) {
-        l.el.classList.add('has-leader');
-        const lead = `${Math.round(-off)}px`;
+      // 장소 라벨은 항상 실선 지시선으로 실제 위치(마커 상단)를 가리킨다.
+      // 라벨이 1칸 위로 올라간 경우에도 선이 마커까지 이어져 어느 장소인지 분명해진다.
+      if (l.fixed) {
+        if (l.el.classList.contains('has-leader')) l.el.classList.remove('has-leader');
+      } else {
+        mv.set(l.mx, l.my, l.mz).project(cam);
+        const markerPx = ((1 - mv.y) / 2) * h;
+        const leadPx = Math.max(8, Math.min(140, markerPx - (py + off)));
+        if (!l.el.classList.contains('has-leader')) l.el.classList.add('has-leader');
+        const lead = `${Math.round(leadPx)}px`;
         if (l.el.style.getPropertyValue('--lead') !== lead) l.el.style.setProperty('--lead', lead);
-      } else if (l.el.classList.contains('has-leader')) {
-        l.el.classList.remove('has-leader');
+        if (l.el.style.getPropertyValue('--lead-color') !== l.color) l.el.style.setProperty('--lead-color', l.color);
       }
     }
   }

@@ -4593,3 +4593,44 @@ details.fold[open] > summary {
     padding: 2px 6px 3px;
   }
 }
+
+/* ── 제주 전도 라벨: 실선 지시선 + 위치 점 ──
+   라벨이 어느 장소를 가리키는지 선명하게 보이도록 라벨 아래에서 마커 상단까지 실선을 긋고 끝에 점을 찍는다. */
+.island-label.has-leader::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: var(--lead, 10px);
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, var(--lead-color, #cbd5e1) 70%);
+  border-radius: 1px;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+
+.island-label.has-leader::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% + var(--lead, 10px));
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--lead-color, #cbd5e1);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.island-label.selected.has-leader::after {
+  width: 2.5px;
+  background: var(--lead-color, #5eead4);
+}
+
+.island-label.selected.has-leader::before {
+  width: 9px;
+  height: 9px;
+}
