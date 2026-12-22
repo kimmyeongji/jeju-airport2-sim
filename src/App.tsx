@@ -555,7 +555,7 @@ export default function App() {
       {mode === 'detail' && (
         <>
           <TopicBar topic={topic} onTopic={handleTopic} />
-          {hintVisible && <MapHint topic={topic} />}
+          {hintVisible && <MapHint topic={topic} monthIdx={monthIdx} />}
           {!hintVisible && (
             <button className="hint-help" onClick={() => setHintVisible(true)} aria-label="지도 기호 안내 다시 보기" title="지도 기호 안내 다시 보기">
               지도 읽는 법

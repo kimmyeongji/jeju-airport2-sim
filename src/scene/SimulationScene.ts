@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { BIRD_HOTSPOTS, BIRD_SPECIES, BIRD_BY_ID, type BirdId } from '../data/birds';
+import { BIRD_HOTSPOTS, BIRD_SPECIES, BIRD_BY_ID, migrationOf, type BirdId } from '../data/birds';
 import { JEJU_DEM } from '../data/jejuDem';
 import { JEJU_ISLAND, LANDMARKS, OREUMS, PLACES, SITE, toLatLon, toXZ } from '../data/site';
 import { ONPYEONG_STREAM, SUMGGOL_POINTS } from '../data/sumgol';
@@ -197,6 +197,22 @@ interface Agent {
   risky: boolean;
 }
 
+/** 철새 이동 방향 화살표(모식)의 개별 입자 */
+interface MigrationSeed {
+  x: number;
+  zMin: number;
+  zMax: number;
+  /** 0..1 시작 위상 */
+  t0: number;
+  /** km/s */
+  speed: number;
+  size: number;
+  y: number;
+  wob: number;
+}
+
+const MIGRATION_ARROW_MAX = 32;
+
 const VIEWS: Record<ViewPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
   // 상세 모드에서 제주도 전체를 내려다보는 시점 (IslandScene.overview와 같은 구도)
   island: {
@@ -279,6 +295,10 @@ export class SimulationScene {
   private rain: THREE.LineSegments | null = null;
   private rainSeeds: Float32Array | null = null;
   private birdMesh!: THREE.InstancedMesh;
+  /** 철새 이동 방향 화살표(모식) — 봄 북상(-Z), 가을 남하(+Z) */
+  private migrationMesh!: THREE.InstancedMesh;
+  private migrationSeeds: MigrationSeed[] = [];
+  private migrationDirZ: -1 | 0 | 1 = 0;
   private birdUniforms: { value: number } | null = null;
   private birdPhases: Float32Array | null = null;
   private agents: Agent[] = [];
@@ -372,6 +392,7 @@ export class SimulationScene {
     this.buildAirport();
     this.buildPickers();
     this.buildBirds();
+    this.buildMigrationFlow();
     this.buildRain();
     this.scene.add(
       this.obstacleGroup,
@@ -909,6 +930,100 @@ export class SimulationScene {
     this.scene.add(this.birdMesh);
   }
 
+  /**
+   * 철새 이동 방향 화살표(모식) 초기화.
+   * 봄에는 북상(남→북, -Z), 가을에는 남하(북→남, +Z)로 흐르며, 여름·겨울에는 표시하지 않는다.
+   */
+  private buildMigrationFlow() {
+    const mat = new THREE.MeshBasicMaterial({
+      color: '#fbbf24',
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+    this.migrationMesh = new THREE.InstancedMesh(makeMigrationArrowGeometry(), mat, MIGRATION_ARROW_MAX);
+    this.migrationMesh.count = 0;
+    this.migrationMesh.frustumCulled = false;
+    this.migrationMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.migrationMesh.renderOrder = 6;
+    this.scene.add(this.migrationMesh);
+
+    // 레인: 서쪽 내륙·저습지 → 남북 비행경로 → 동부 해안(하도종달·성산·우도)으로 퍼지는 남북 흐름 [x, zMin, zMax]
+    const lanes: [number, number, number][] = [
+      [-3.0, -10.5, 10.5],
+      [-1.4, -11, 11],
+      [0.2, -10.5, 10.5],
+      [1.5, -11, 11],
+      [2.6, -11, 8.5],
+      [3.7, -10, 8],
+      [5.1, -11, 7],
+      [6.9, -10.6, 5.5],
+    ];
+    const rng = mulberry32(20251010);
+    const seeds: MigrationSeed[] = [];
+    for (let i = 0; i < MIGRATION_ARROW_MAX; i++) {
+      const lane = lanes[i % lanes.length];
+      seeds.push({
+        x: lane[0] + (rng() - 0.5) * 0.9,
+        zMin: lane[1],
+        zMax: lane[2],
+        t0: rng(),
+        speed: 0.9 + rng() * 1.3,
+        size: 0.52 + rng() * 0.42,
+        y: 0.68 + rng() * 0.26,
+        wob: rng() * Math.PI * 2,
+      });
+    }
+    this.migrationSeeds = seeds;
+  }
+
+  /** 현재 월의 이동 방향·색을 반영한다(여름·겨울은 dirZ=0 → 화살표 숨김) */
+  private rebuildMigration(state: SceneState) {
+    const mig = migrationOf(state.monthIdx);
+    this.migrationDirZ = mig.dirZ;
+    if (!this.migrationMesh) return;
+    (this.migrationMesh.material as THREE.MeshBasicMaterial).color.set(mig.color);
+  }
+
+  /** 이동 화살표를 이동 방향으로 흘려보낸다(시각 효과 전용 — 위험 계산에는 쓰지 않는다) */
+  private updateMigrationFlow(state: SceneState, viewDist: number) {
+    const mesh = this.migrationMesh;
+    if (!mesh) return;
+    const emp = this.empKey;
+    const isBirdEmp = emp === 'heat' || emp === 'hazards' || emp === 'birds' || emp === 'hotspots' || emp === 'migration';
+    const show =
+      state.layers.birds &&
+      this.migrationDirZ !== 0 &&
+      viewDist < 46 &&
+      (!isBirdEmp || emp === 'migration' || emp === 'birds');
+    mesh.visible = show;
+    if (!show) return;
+    const dir = this.migrationDirZ;
+    const dummy = this.tmpObj;
+    mesh.count = this.migrationSeeds.length;
+    for (let i = 0; i < this.migrationSeeds.length; i++) {
+      const sd = this.migrationSeeds[i];
+      const span = sd.zMax - sd.zMin;
+      const u = (((sd.t0 + (this.time * sd.speed) / span) % 1) + 1) % 1;
+      // 남하(+1): zMin → zMax, 북상(-1): zMax → zMin
+      const z = dir === 1 ? sd.zMin + u * span : sd.zMax - u * span;
+      const x = sd.x + Math.sin(this.time * 0.9 + sd.wob) * 0.12;
+      const y = sd.y + Math.sin(this.time * 1.7 + sd.wob) * 0.035;
+      // 끝부분에서 부드럽게 나타나고 사라지도록 크기를 줄인다
+      const fade = Math.min(1, Math.sin(Math.PI * u) * 2.4);
+      // 화살표 지오메트리는 -Z(북)를 향한다 → 남하일 때는 180° 회전
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(0, (dir === 1 ? Math.PI : 0) + Math.sin(this.time * 1.1 + sd.wob) * 0.06, 0);
+      dummy.scale.setScalar(sd.size * fade);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
   /** 침수 시나리오에서 내리는 비(시각 효과 전용 — 실제 강우장이 아니다) */
   private buildRain() {
     const N = 380;
@@ -1017,6 +1132,7 @@ export class SimulationScene {
     if (cutChanged || state.monthIdx !== this.prevMonth || this.agents.length === 0) {
       this.rebuildAgents(state);
     }
+    this.rebuildMigration(state);
     this.birdMesh.visible = state.layers.birds;
 
     this.rebuildLabels(state);
@@ -1902,11 +2018,14 @@ export class SimulationScene {
           const ag = this.agents[i];
           const ang = ag.phase + this.time * ag.speed;
           const rad = ag.radius * (1 + 0.35 * Math.sin(ang * 1.3 + ag.phase2));
+          // 이동 시기(봄·가을)에는 남북 이동 축을 따라 비행 궤적을 길게 늘여 북상·남하 흐름을 보인다
+          const elong =
+            this.migrationDirZ === 0 ? 1 : ag.species === 'migrant' ? 3.4 : ag.species === 'gull' || ag.species === 'raptor' ? 1.9 : 1.5;
           const x = ag.hx + Math.cos(ang) * rad;
-          const z = ag.hz + Math.sin(ang) * rad;
+          const z = ag.hz + Math.sin(ang) * rad * elong;
           const y = (ag.altBase + 9 * Math.sin(ang * 1.7 + ag.phase2)) * 0.001 * exag;
           const tx = -Math.sin(ang) * ag.speed;
-          const tz = Math.cos(ang) * ag.speed;
+          const tz = Math.cos(ang) * ag.speed * elong;
           dummy.position.set(x, Math.max(0.02, y), z);
           // 살짝 기울이며 날갯짓(셰이더)과 함께 활공하는 느낌
           dummy.rotation.set(Math.sin(this.time * 3 + ag.phase) * 0.08, Math.atan2(tx, tz), Math.sin(this.time * 7 + ag.phase) * 0.22);
@@ -1916,6 +2035,9 @@ export class SimulationScene {
         }
         this.birdMesh.instanceMatrix.needsUpdate = true;
       }
+
+      // 철새 이동 방향 화살표(봄 북상 ↑ / 가을 남하 ↓)
+      this.updateMigrationFlow(state, viewDist);
 
       // 장애물 마커 펄스
       const pulse = 0.8 + 0.2 * Math.sin(this.time * 4);
@@ -2141,7 +2263,7 @@ export class SimulationScene {
     if (!st) return;
     const emp = st.emphasize ?? null;
     this.empKey = emp;
-    const isBirdEmp = emp === 'heat' || emp === 'hazards' || emp === 'birds' || emp === 'hotspots';
+    const isBirdEmp = emp === 'heat' || emp === 'hazards' || emp === 'birds' || emp === 'hotspots' || emp === 'migration';
     const isFloodEmp = emp === 'water' || emp === 'ripple' || emp === 'buried' || emp === 'keep' || emp === 'stream';
 
     // 버드스트라이크 레이어
@@ -2232,6 +2354,25 @@ function aircraftPose(op: 'arr19' | 'dep01' | 'arr01' | 'dep19', tau: number): {
 
 function n3(v: number): number {
   return v;
+}
+
+/** -Z(북쪽)를 향하는 이중 갈매기(chevron) 화살표 — XZ 평면에 눕혀 지도 위 이동 방향을 흐르게 한다 */
+function makeMigrationArrowGeometry(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const chevron = (k: number, shiftZ: number) => {
+    const tip: [number, number] = [0, -0.62 * k + shiftZ];
+    const l: [number, number] = [-0.42 * k, -0.08 * k + shiftZ];
+    const n: [number, number] = [0, -0.32 * k + shiftZ];
+    const r: [number, number] = [0.42 * k, -0.08 * k + shiftZ];
+    pos.push(l[0], 0, l[1], tip[0], 0, tip[1], n[0], 0, n[1]);
+    pos.push(n[0], 0, n[1], tip[0], 0, tip[1], r[0], 0, r[1]);
+  };
+  chevron(1, 0);
+  chevron(0.68, 0.3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**

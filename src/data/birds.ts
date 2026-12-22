@@ -172,3 +172,125 @@ export const ICAO_NOTES = {
   managementRadiusKm: 13,
   mostStrikesBelowFt: 500,
 } as const;
+
+// ─────────────────────────── 철새 이동 방향 · 사계절 구분 ───────────────────────────
+/**
+ * 이동 방향의 근거와 한계
+ * - 방향(봄 남→북 북상, 가을 북→남 남하)은 동아시아–대양주 철새이동경로(EAAF: 시베리아·중국 북동부 등
+ *   번식지 ↔ 동남아·오스트랄라시아 등 월동지)의 일반적인 이동 방향을 참고한 것이다.
+ * - 제주 동쪽 해안(하도종달·성산·우도)은 이 경로의 경유·월동지 중 하나로 알려져 있다.
+ * - 그러나 아래 월별 세부 문구·시기 구분과 종별 도래 지수(BIRD_SPECIES.season)는
+ *   실제 조사 자료가 아니라 일반적 경향을 참고한 [가정]이다. 개체수·분포를 관측한 값이 아니다.
+ * - dirZ: -1 = 북상(월드 -z, 북쪽), +1 = 남하(월드 +z, 남쪽), 0 = 뚜렷한 이동 없음(체류)
+ */
+export type MigrationSeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
+export type MigrationDirZ = -1 | 0 | 1;
+
+export interface MigrationSeason {
+  id: MigrationSeasonId;
+  label: string;
+  /** 1월=0 기준 월 인덱스 */
+  months: number[];
+  monthText: string;
+  /** 이동 방향 화살표(화면 표시용) */
+  arrow: string;
+  dirZ: MigrationDirZ;
+  dirText: string;
+  desc: string;
+  color: string;
+}
+
+export const MIGRATION_SEASONS: MigrationSeason[] = [
+  {
+    id: 'spring',
+    label: '봄 북상',
+    months: [2, 3, 4],
+    monthText: '3–5월',
+    arrow: '↑',
+    dirZ: -1,
+    dirText: '남→북',
+    desc: '남쪽 월동지에서 북쪽 번식지로 북상하는 시기',
+    color: '#5eead4',
+  },
+  {
+    id: 'summer',
+    label: '여름 체류',
+    months: [5, 6],
+    monthText: '6–7월',
+    arrow: '●',
+    dirZ: 0,
+    dirText: '체류',
+    desc: '이동 철새는 적고 텃새·여름새가 번식·체류하는 시기',
+    color: '#a3e635',
+  },
+  {
+    id: 'autumn',
+    label: '가을 남하',
+    months: [7, 8, 9, 10],
+    monthText: '8–11월',
+    arrow: '↓',
+    dirZ: 1,
+    dirText: '북→남',
+    desc: '북쪽 번식지에서 남쪽 월동지로 남하하는 시기',
+    color: '#fbbf24',
+  },
+  {
+    id: 'winter',
+    label: '겨울 월동',
+    months: [11, 0, 1],
+    monthText: '12–2월',
+    arrow: '●',
+    dirZ: 0,
+    dirText: '체류',
+    desc: '월동 갈매기·오리류가 연안과 항포구에 머무는 시기',
+    color: '#93c5fd',
+  },
+];
+
+export interface MigrationMonth {
+  seasonId: MigrationSeasonId;
+  seasonLabel: string;
+  /** 예: "10월 가을 남하 정점" */
+  monthLabel: string;
+  dirZ: MigrationDirZ;
+  dirText: string;
+  note: string;
+  color: string;
+}
+
+const MIGRATION_NOTES: { label: string; note: string }[] = [
+  { label: '겨울 월동', note: '월동 갈매기·오리류가 연안과 항포구에 머무는 시기' },
+  { label: '겨울 월동 말', note: '월동 조류가 머물다가 봄 이동을 준비하는 시기' },
+  { label: '봄 북상 시작', note: '남쪽 월동지에서 북쪽 번식지로 북상하는 철새가 하도종달·성산에 들르기 시작하는 시기' },
+  { label: '봄 북상 정점', note: '도요·물떼새가 남→북으로 북상하며 하도종달·성산 연안에 일시에 크게 늘어나는 시기' },
+  { label: '봄 북상 후반', note: '늦게 북상하는 철새가 남아 있는 시기' },
+  { label: '여름 번식·체류', note: '이동 철새는 줄고 텃새·여름새가 번식하는 시기' },
+  { label: '여름 번식·체류', note: '여름새·텃새가 번식지 주변에서 활동하는 시기' },
+  { label: '가을 남하 시작', note: '번식지를 떠난 철새가 북→남으로 남하하기 시작하는 시기' },
+  { label: '가을 남하 정점', note: '남하하는 도요·물떼새가 하도종달·성산 연안에 크게 모이는 시기' },
+  { label: '가을 남하 정점', note: '남하 철새와 월동 오리류가 겹치며 연안·저습지가 붐비는 시기' },
+  { label: '가을 남하 마무리', note: '남하가 마무리되고 월동 조류가 합류하는 시기' },
+  { label: '겨울 월동', note: '월동 갈매기·오리류가 연안과 항포구에 머무는 시기' },
+];
+
+export const MIGRATION_MONTHS: MigrationMonth[] = MIGRATION_NOTES.map((n, m) => {
+  const season = MIGRATION_SEASONS.find((s) => s.months.includes(m))!;
+  return {
+    seasonId: season.id,
+    seasonLabel: season.label,
+    monthLabel: `${m + 1}월 ${n.label}`,
+    dirZ: season.dirZ,
+    dirText: season.dirText,
+    note: n.note,
+    color: season.color,
+  };
+});
+
+export function migrationOf(monthIdx: number): MigrationMonth {
+  return MIGRATION_MONTHS[((monthIdx % 12) + 12) % 12];
+}
+
+export function migrationSeasonOf(monthIdx: number): MigrationSeason {
+  const m = ((monthIdx % 12) + 12) % 12;
+  return MIGRATION_SEASONS.find((s) => s.months.includes(m)) ?? MIGRATION_SEASONS[0];
+}

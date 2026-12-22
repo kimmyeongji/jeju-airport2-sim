@@ -4634,3 +4634,185 @@ details.fold[open] > summary {
   width: 9px;
   height: 9px;
 }
+
+/* ═══════════════ v0.9: 사계절 이동 추이 · 철새 이동 방향 ═══════════════ */
+
+/* 사계절 이동 추이 카드 (오른쪽 패널 — 버드스트라이크) */
+.mig-card {
+  margin: 8px 0 10px;
+  padding: 9px 10px 8px;
+  border-radius: 11px;
+  background: rgba(148, 163, 184, 0.055);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.mig-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.mig-head b {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: #e2e8f0;
+}
+
+.mig-head span {
+  font-size: 9.5px;
+  color: #8ea2bb;
+  white-space: nowrap;
+}
+
+.mig-seasons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.mig-season {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 2px 5px;
+  border-radius: 9px;
+  background: rgba(148, 163, 184, 0.05);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  color: #93a6be;
+  opacity: 0.72;
+  transition: opacity 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.mig-season.active {
+  opacity: 1;
+  color: #f1f5f9;
+  border-color: var(--mig-c, #5eead4);
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: 0 0 14px -5px var(--mig-c, #5eead4);
+}
+
+.mig-arrow {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--mig-c, #5eead4);
+}
+
+.mig-season.stay .mig-arrow {
+  font-size: 9px;
+  line-height: 1.9;
+}
+
+.mig-season b {
+  font-size: 10.5px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.mig-season small {
+  font-size: 9px;
+  color: #8195ae;
+  white-space: nowrap;
+}
+
+.mig-season em {
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--mig-c, #5eead4);
+  white-space: nowrap;
+}
+
+.mig-now {
+  margin: 8px 0 4px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #c3d3e6;
+}
+
+.mig-now > b {
+  color: #f1f5f9;
+}
+
+.mig-now-dir {
+  display: inline-block;
+  min-width: 12px;
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #5eead4;
+}
+
+.mig-autumn .mig-now-dir {
+  color: #fbbf24;
+}
+
+.mig-spring .mig-now-tag {
+  background: rgba(94, 234, 212, 0.14);
+  color: #99f6e4;
+}
+
+.mig-autumn .mig-now-tag {
+  background: rgba(251, 191, 36, 0.15);
+  color: #fde68a;
+}
+
+.mig-winter .mig-now-tag,
+.mig-summer .mig-now-tag {
+  background: rgba(148, 163, 184, 0.15);
+  color: #cbd5e1;
+}
+
+.mig-now-tag {
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mig-note {
+  margin: 4px 0 0;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.14);
+  font-size: 9.5px;
+  line-height: 1.55;
+  color: #7f92ab;
+}
+
+.mig-note b {
+  color: #a9bad0;
+  font-weight: 650;
+}
+
+/* 범례: 이동 화살표 스와치 */
+.ml-arrow {
+  color: #5eead4;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* 지도 안내 배지: 이동 시기 방향 강조 */
+.mh-mig-north {
+  color: #5eead4 !important;
+}
+
+.mh-mig-south {
+  color: #fbbf24 !important;
+}
+
+@media (max-width: 640px) {
+  .mig-head {
+    flex-wrap: wrap;
+  }
+  .mig-season b {
+    font-size: 10px;
+  }
+  .mig-season small {
+    font-size: 8.5px;
+  }
+}

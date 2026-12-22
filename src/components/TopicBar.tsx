@@ -1,4 +1,5 @@
 import type { Topic } from './TopBar';
+import { migrationOf } from '../data/birds';
 
 interface Props {
   topic: Topic;
@@ -53,13 +54,20 @@ export function TopicBar({ topic, onTopic }: Props) {
 }
 
 /** 지도 위에 떠 있는 한 줄 기호 안내 — 원형 파형·물결 고리가 무엇을 뜻하는지 바로 보여준다 */
-export function MapHint({ topic }: { topic: Topic }) {
+export function MapHint({ topic, monthIdx }: { topic: Topic; monthIdx?: number }) {
+  // 철새 이동 시기에는 현재 월의 이동 방향(봄 북상 ↑ / 가을 남하 ↓)을 함께 알려 준다
+  const mig = monthIdx != null ? migrationOf(monthIdx) : null;
   return (
     <div className={`map-hint map-hint-${topic}`} role="note">
       {topic === 'birds' ? (
         <>
           <span className="mh-ring" aria-hidden />
           <span>
+            {mig && mig.dirZ !== 0 && (
+              <b className={`mh-mig ${mig.dirZ === -1 ? 'mh-mig-north' : 'mh-mig-south'}`}>
+                {mig.dirZ === -1 ? '↑ 봄 북상(남→북)' : '↓ 가을 남하(북→남)'} ·{' '}
+              </b>
+            )}
             <b>원형 파형</b> = 서식지·핫스폿 <b>영향권</b>(모식) · <b>붉은 새</b> = 위험 조류
           </span>
         </>

@@ -3,6 +3,7 @@ import { fmtHour, heroLineBirds, scenarioLabel } from '../content/explain';
 import { MONTHS, MONTHS_EN } from '../sim/engine';
 import type { RiskResult } from '../sim/birds';
 import { OREUMS, type PresetKey } from '../data/site';
+import { MIGRATION_SEASONS, migrationOf, migrationSeasonOf } from '../data/birds';
 import { formatVolume, type ScenarioResult } from '../sim/scenario';
 
 export interface ChartDatum {
@@ -51,6 +52,13 @@ const BIRD_LEGEND: { key: string; swatch: string; title: string; desc: string; i
   },
   { key: 'birds', swatch: 'ml-bird', title: '붉은 새', desc: '활주로·접근 구간(좌우 2km·남북 7km)에 머무는 위험 조류. 종 색 새는 그 밖의 개체입니다.', icon: 'bird' },
   { key: 'hotspots', swatch: 'ml-warn', title: '⚠ 라벨 (점선 배지 모식)', desc: '하도종달 철새도래지·우도 연안 등 철새 서식지입니다. 점선 "모식" 배지는 실제 조사 경계가 아닌 개념 위치임을 뜻합니다.', icon: '⚠' },
+  {
+    key: 'migration',
+    swatch: 'ml-arrow',
+    title: '이동 화살표 (봄 ↑ / 가을 ↓)',
+    desc: '철새 이동 시기에만 흐릅니다. 봄에는 남→북(청록 ↑ 북상), 가을에는 북→남(호박 ↓ 남하)이며, 동아시아–대양주 철새이동경로의 일반적 방향을 참고한 모식 화살표입니다.',
+    icon: '➤',
+  },
 ];
 
 export function RightPanel(props: Props) {
@@ -80,6 +88,8 @@ export function RightPanel(props: Props) {
   const cutCount = scenario.stats.filter((s) => s.status === 'cut').length;
   const peakM = curVals.indexOf(Math.max(...curVals));
   const lowM = curVals.indexOf(Math.min(...curVals));
+  const mig = migrationOf(monthIdx);
+  const migSeason = migrationSeasonOf(monthIdx);
 
   // 위험 등급(모델 가정 기준의 표시용 구분): 3건 미만 낮음 / 3~6건 주의 / 6~10건 높음 / 10건 이상 매우 높음
   const lvl =
@@ -224,6 +234,40 @@ export function RightPanel(props: Props) {
           1~12월 각 달의 기대 충돌 건수를 <b>최소 절취 ↔ KDI 방식</b>으로 비교합니다. 모두 지금 시각({fmtHour(hour)}) 기준이며{' '}
           <b>막대를 누르면 그 달로 이동</b>하고 설명 카드가 열립니다.
         </p>
+        {/* 사계절 이동 추이 — 실제 관측 분포가 아닌 모식·가정임을 함께 명시한다 */}
+        <div className={`mig-card mig-${migSeason.id}`}>
+          <div className="mig-head">
+            <b>사계절 이동 추이</b>
+            <span>봄 ↑ 남→북 · 가을 ↓ 북→남</span>
+          </div>
+          <div className="mig-seasons" role="list" aria-label="사계절 철새 이동 구분">
+            {MIGRATION_SEASONS.map((s) => (
+              <div
+                key={s.id}
+                role="listitem"
+                className={`mig-season ${s.id === migSeason.id ? 'active' : ''} ${s.dirZ === 0 ? 'stay' : ''}`}
+                style={{ ['--mig-c' as string]: s.color }}
+                title={`${s.label} (${s.monthText}) — ${s.desc}`}
+              >
+                <span className="mig-arrow" aria-hidden>
+                  {s.arrow}
+                </span>
+                <b>{s.label}</b>
+                <small>{s.monthText}</small>
+                <em>{s.dirText}</em>
+              </div>
+            ))}
+          </div>
+          <p className="mig-now">
+            <span className="mig-now-dir">{mig.dirZ === 0 ? '●' : mig.dirZ === -1 ? '↑' : '↓'}</span>
+            <b>{mig.monthLabel}</b> — {mig.note}
+            {mig.dirZ !== 0 && <span className="mig-now-tag">{mig.dirText === '남→북' ? '남→북 북상' : '북→남 남하'}</span>}
+          </p>
+          <p className="mig-note">
+            ※ 실제 조류 조사로 만든 분포가 아닙니다. 서식지 위치·범위, 종별 개체수, 도래 지수는 <b>모식·합성 가정</b>이며, 이동 방향(봄 남→북 / 가을 북→남)만 동아시아–대양주
+            철새이동경로(EAAF)의 일반적 방향을 참고했습니다.
+          </p>
+        </div>
         <MonthChart chart={chart} monthIdx={monthIdx} presetKey={presetKey} onMonth={onMonth} onSelectInfo={onSelectInfo} />
         <div className="chart-legend">
           <span>
@@ -251,7 +295,9 @@ export function RightPanel(props: Props) {
             {lowM + 1}월 {curVals[lowM].toFixed(1)}건
           </b>
           <br />
-          <span className="chart-read-sub">봄·가을 이동 시기와 겨울철에 값이 커지고 여름에 작아지는 것은 계절별 도래 지수(가정) 때문입니다.</span>
+          <span className="chart-read-sub">
+            봄 북상(남→북)·가을 남하(북→남) 이동 시기와 겨울철에 값이 커지고 여름에 작아지는 것은 계절별 도래 지수(합성 가정) 때문입니다.
+          </span>
         </p>
       </section>
 
