@@ -27,7 +27,7 @@ export function MethodModal({ onClose }: Props) {
         <div className="modal-head">
           <div>
             <h2>방법론 · 가정 · 출처</h2>
-            <p>v0.7 — 제주 제2공항 시뮬레이션 · 3단계 정보 위계(핵심 KPI → 상세 카드 → 해설 드로어·투어) · 라벨 LOD/충돌 회피 · 인터랙티브 범례 · 분석 주제 분리 · 모바일 바텀시트 · 숨골·침수 모식 모델 포함</p>
+            <p>v0.8 — 제주 제2공항 시뮬레이션 · 첫 화면 = 제2공항 상세 시뮬레이션 · 3단계 정보 위계(핵심 KPI → 상세 카드 → 해설 드로어·투어) · 라벨 LOD/충돌 회피 · 흰색 정밀 항공기 모델 · 인터랙티브 범례 · 분석 주제 분리 · 모바일 바텀시트 · 숨골·침수 모식 모델 포함</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="닫기">
             ✕

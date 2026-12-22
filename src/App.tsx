@@ -54,7 +54,8 @@ const ISLAND_FOCUS: Record<string, string> = {
 
 export default function App() {
   const engine = useMemo(() => createEngine(), []);
-  const [mode, setMode] = useState<AppMode>('island'); // 첫 화면: 제주 전도 모형
+  // 첫 화면: 제2공항 상세 시뮬레이션(제주 전도는 상단 모드 전환으로 들어가는 보조 화면)
+  const [mode, setMode] = useState<AppMode>('detail');
   const [selectedSite, setSelectedSite] = useState('airport2');
   const [islandFocus, setIslandFocus] = useState('overview');
 
@@ -65,7 +66,7 @@ export default function App() {
   const [exag, setExag] = useState(3.5);
   const [layers, setLayers] = useState<LayerState>(INITIAL_LAYERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [view, setView] = useState<ViewPreset>('overview');
+  const [view, setView] = useState<ViewPreset>('birds');
   const [autoRotate, setAutoRotate] = useState(false);
   const [methodOpen, setMethodOpen] = useState(false);
   // 데스크톱은 좌우 패널이 기본 열림, 모바일·태블릿(≤1120px)은 바텀 시트/드로어가 기본 닫힘

@@ -2285,61 +2285,276 @@ function makeBirdGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
+interface WingSection {
+  /** 날개 단면의 스팬 방향 위치(+X = 기체 왼쪽) */
+  x: number;
+  /** 상반각(위로 꺾인 높이) */
+  y: number;
+  /** 앞전 z */
+  zLE: number;
+  /** 뒷전 z */
+  zTE: number;
+  /** 두께 */
+  t: number;
+}
+
+/** 테이퍼·후퇴 날개를 단면(앞전·뒷전·두께)들을 이어 붙여 만든다. sign=+1 왼쪽(+X), -1 오른쪽(-X) */
+function buildWingGeometry(secs: WingSection[], sign: 1 | -1): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (const s of secs) {
+    const x = s.x * sign;
+    const h = s.t / 2;
+    // 단면 4점: 앞전 위 → 뒷전 위 → 뒷전 아래 → 앞전 아래
+    pos.push(x, s.y + h, s.zLE, x, s.y + h, s.zTE, x, s.y - h, s.zTE, x, s.y - h, s.zLE);
+  }
+  for (let i = 0; i < secs.length - 1; i++) {
+    const p = i * 4;
+    const q = p + 4;
+    for (let k = 0; k < 4; k++) {
+      const k2 = (k + 1) % 4;
+      idx.push(p + k, q + k, q + k2, p + k, q + k2, p + k2);
+    }
+  }
+  const last = (secs.length - 1) * 4;
+  idx.push(0, 2, 1, 0, 3, 2, last, last + 1, last + 2, last, last + 2, last + 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** (z, y) 단면을 X축 두께로 압출한 꼬리날개·윙렛용 지오메트리(볼록 다각형). z가 음수면 기체 뒤쪽이다. */
+function buildPrismX(poly: [number, number][], thick: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const n = poly.length;
+  for (const s of [-1, 1]) for (const [z, y] of poly) pos.push((s * thick) / 2, y, z);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    idx.push(i, j, n + j, i, n + j, n + i);
+  }
+  for (let k = 1; k < n - 1; k++) idx.push(0, k, k + 1, n, n + k + 1, n + k);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * 지도 위 항공기 모델 — 흰색 여객기.
+ * 동체(라테: 꼬리 콘 → 원통 → 뾰족한 기수) · 후퇴 주익 + 윙렛 · 수평·수직 꼬리날개 ·
+ * 날개 밑 엔진 2기(흡입구·배기 콘) · 조종석 유리 · 객실 창문 · 항법등(좌현 적색 / 우현 녹색 / 꼬리 백색).
+ * 어두운 지형·야간 조명에서도 또렷하게 보이도록 자체 발광을 조금 섞은 흰색 재질을 쓴다.
+ * 전방은 +Z, 위는 +Y, 왼쪽(좌현)은 +X.
+ */
 function makeAircraft(): THREE.Group {
   const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: '#eef3fb', roughness: 0.38, metalness: 0.35, emissive: '#9fb6d6', emissiveIntensity: 0.12 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5, metalness: 0.4 });
-  const glow = new THREE.MeshBasicMaterial({ color: '#7dd3fc' });
-  const red = new THREE.MeshBasicMaterial({ color: '#fb7185' });
+  const white = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    roughness: 0.3,
+    metalness: 0.08,
+    emissive: '#eef5ff',
+    emissiveIntensity: 0.52,
+    side: THREE.DoubleSide,
+  });
+  const silver = new THREE.MeshStandardMaterial({
+    color: '#dbe6f6',
+    roughness: 0.42,
+    metalness: 0.15,
+    emissive: '#b9cbe6',
+    emissiveIntensity: 0.3,
+    side: THREE.DoubleSide,
+  });
+  const accent = new THREE.MeshStandardMaterial({
+    color: '#22d3ee',
+    roughness: 0.34,
+    metalness: 0.12,
+    emissive: '#0e9fb5',
+    emissiveIntensity: 0.55,
+    side: THREE.DoubleSide,
+  });
+  const glass = new THREE.MeshStandardMaterial({ color: '#0a1526', roughness: 0.12, metalness: 0.55, emissive: '#16304f', emissiveIntensity: 0.3 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#263349', roughness: 0.5, metalness: 0.4 });
+  const lightRed = new THREE.MeshBasicMaterial({ color: '#ff3b3b', toneMapped: false });
+  const lightGreen = new THREE.MeshBasicMaterial({ color: '#34ff7a', toneMapped: false });
+  const lightWhite = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
 
-  const fus = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.17, 10), body);
-  fus.rotation.x = Math.PI / 2;
-  g.add(fus);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.05, 10), body);
-  nose.rotation.x = Math.PI / 2;
-  nose.position.z = 0.11;
-  g.add(nose);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.06, 10), body);
-  tail.rotation.x = -Math.PI / 2;
-  tail.position.z = -0.115;
-  g.add(tail);
+  // ── 동체 (라테: y축으로 회전 → rotateX로 +Y를 +Z(기수)로) ──
+  const profile: [number, number][] = [
+    [0, -0.152],
+    [0.005, -0.15],
+    [0.01, -0.137],
+    [0.0145, -0.117],
+    [0.017, -0.084],
+    [0.0185, -0.03],
+    [0.019, 0.03],
+    [0.0188, 0.072],
+    [0.0176, 0.096],
+    [0.0148, 0.116],
+    [0.0098, 0.135],
+    [0.0042, 0.146],
+    [0, 0.151],
+  ];
+  const fusGeo = new THREE.LatheGeometry(
+    profile.map(([r, z]) => new THREE.Vector2(r, z)),
+    30,
+  );
+  fusGeo.rotateX(Math.PI / 2);
+  g.add(new THREE.Mesh(fusGeo, white));
 
-  // 주익(스윕)
-  const wingGeo = new THREE.BoxGeometry(0.19, 0.004, 0.052);
-  const wing = new THREE.Mesh(wingGeo, body);
-  wing.position.set(0, -0.004, -0.012);
-  wing.rotation.y = 0;
-  g.add(wing);
-  const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.004, 0.05), body);
-  wingL.position.set(-0.075, -0.004, -0.03);
-  wingL.rotation.y = 0.32;
-  g.add(wingL);
-  const wingR = wingL.clone();
-  wingR.position.x = 0.075;
-  wingR.rotation.y = -0.32;
-  g.add(wingR);
-  // 꼬리날개
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.052, 0.04), dark);
-  fin.position.set(0, 0.03, -0.085);
-  g.add(fin);
-  const stab = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.003, 0.022), body);
-  stab.position.set(0, 0.008, -0.1);
-  g.add(stab);
-  // 엔진
-  for (const sx of [-0.045, 0.045]) {
-    const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.034, 8), dark);
-    eng.rotation.x = Math.PI / 2;
-    eng.position.set(sx, -0.016, -0.005);
-    g.add(eng);
+  // 조종석 유리(기수 위쪽의 어두운 캐노피)
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), glass);
+  canopy.scale.set(0.0138, 0.006, 0.017);
+  canopy.position.set(0, 0.0112, 0.108);
+  g.add(canopy);
+  // 기수 아래 작은 레이돔(회색)
+  const radome = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 10, 8), silver);
+  radome.scale.set(1, 0.8, 1.6);
+  radome.position.set(0, -0.006, 0.132);
+  g.add(radome);
+
+  // 객실 창문(양쪽 9개씩)
+  const winGeo = new THREE.BoxGeometry(0.0024, 0.0042, 0.0076);
+  for (let i = 0; i < 9; i++) {
+    const z = -0.06 + i * 0.0145;
+    for (const sx of [-1, 1]) {
+      const w = new THREE.Mesh(winGeo, glass);
+      w.position.set(sx * 0.0184, 0.0038, z);
+      g.add(w);
+    }
   }
-  // 항법등
-  const l1 = new THREE.Mesh(new THREE.SphereGeometry(0.006, 6, 6), glow);
-  l1.position.set(-0.095, -0.004, -0.012);
-  g.add(l1);
-  const l2 = new THREE.Mesh(new THREE.SphereGeometry(0.006, 6, 6), red);
-  l2.position.set(0.095, -0.004, -0.012);
-  g.add(l2);
-  g.scale.setScalar(1.7);
+  // 동체 상단의 회색 띠(창문 위) — 밋밋한 원통에 디테일을 준다
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.0192, 0.0192, 0.125, 16, 1, true, -0.42, 0.84), silver);
+  crown.rotation.x = Math.PI / 2;
+  crown.rotation.y = Math.PI;
+  crown.position.set(0, 0.0075, -0.02);
+  g.add(crown);
+
+  // ── 주익(후퇴각 + 상반각)과 윙렛 ──
+  const wingSecs: WingSection[] = [
+    { x: 0.012, y: 0.0, zLE: 0.054, zTE: -0.06, t: 0.0085 },
+    { x: 0.105, y: 0.006, zLE: 0.022, zTE: -0.062, t: 0.0062 },
+    { x: 0.238, y: 0.014, zLE: -0.032, zTE: -0.07, t: 0.0032 },
+  ];
+  for (const sign of [1, -1] as const) {
+    g.add(new THREE.Mesh(buildWingGeometry(wingSecs, sign), white));
+    // 윙렛(날개 끝에서 위로 꺾인 작은 날개)
+    const winglet = new THREE.Mesh(
+      buildPrismX(
+        [
+          [-0.036, 0.0],
+          [-0.06, 0.044],
+          [-0.073, 0.044],
+          [-0.065, 0.0],
+        ],
+        0.0032,
+      ),
+      accent,
+    );
+    winglet.position.set(sign * 0.238, 0.014, 0);
+    g.add(winglet);
+    // 날개 앞전의 밝은 은색 띠(앞전이 어둡게 묻히지 않게)
+    const leading = new THREE.Mesh(
+      buildWingGeometry(
+        [
+          { x: 0.02, y: 0.0025, zLE: 0.0525, zTE: 0.04, t: 0.0062 },
+          { x: 0.236, y: 0.0158, zLE: -0.031, zTE: -0.041, t: 0.0024 },
+        ],
+        sign,
+      ),
+      silver,
+    );
+    g.add(leading);
+  }
+
+  // ── 수평 꼬리날개 ──
+  const stabSecs: WingSection[] = [
+    { x: 0.007, y: 0.0075, zLE: -0.09, zTE: -0.132, t: 0.005 },
+    { x: 0.074, y: 0.0115, zLE: -0.117, zTE: -0.143, t: 0.0026 },
+  ];
+  for (const sign of [1, -1] as const) g.add(new THREE.Mesh(buildWingGeometry(stabSecs, sign), white));
+
+  // ── 수직 꼬리날개(강조색) + 흰색 스트라이프 ──
+  const fin = new THREE.Mesh(
+    buildPrismX(
+      [
+        [-0.086, 0.011],
+        [-0.122, 0.08],
+        [-0.158, 0.08],
+        [-0.15, 0.011],
+      ],
+      0.0042,
+    ),
+    accent,
+  );
+  g.add(fin);
+  const finStripe = new THREE.Mesh(
+    buildPrismX(
+      [
+        [-0.136, 0.036],
+        [-0.143, 0.05],
+        [-0.157, 0.05],
+        [-0.153, 0.036],
+      ],
+      0.0048,
+    ),
+    white,
+  );
+  g.add(finStripe);
+  // 동체 꼬리 위 작은 APU 배기
+  const apu = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.016, 10), silver);
+  apu.rotation.x = -Math.PI / 2;
+  apu.position.set(0, 0.004, -0.157);
+  g.add(apu);
+
+  // ── 터보팬 엔진 2기 (흡입구 링 · 어두운 내부 · 흰 카울 · 배기 콘 · 파일런) ──
+  const cowlGeo = new THREE.CylinderGeometry(0.0162, 0.0158, 0.064, 20, 1, true);
+  const lipGeo = new THREE.TorusGeometry(0.0138, 0.0028, 8, 24);
+  const fanGeo = new THREE.CircleGeometry(0.013, 20);
+  const coreGeo = new THREE.ConeGeometry(0.0086, 0.03, 14);
+  const pylonGeo = new THREE.BoxGeometry(0.006, 0.016, 0.034);
+  const fanMat = new THREE.MeshBasicMaterial({ color: '#0b1424', side: THREE.DoubleSide });
+  for (const sx of [-0.084, 0.084]) {
+    const ey = -0.0245;
+    const ez = 0.014;
+    const cowl = new THREE.Mesh(cowlGeo, white);
+    cowl.rotation.x = Math.PI / 2;
+    cowl.position.set(sx, ey, ez);
+    g.add(cowl);
+    const lip = new THREE.Mesh(lipGeo, accent);
+    lip.position.set(sx, ey, ez + 0.032);
+    g.add(lip);
+    const fan = new THREE.Mesh(fanGeo, fanMat);
+    fan.position.set(sx, ey, ez + 0.024);
+    g.add(fan);
+    const core = new THREE.Mesh(coreGeo, dark);
+    core.rotation.x = -Math.PI / 2;
+    core.position.set(sx, ey, ez - 0.046);
+    g.add(core);
+    const pylon = new THREE.Mesh(pylonGeo, silver);
+    pylon.position.set(sx, ey + 0.02, ez - 0.006);
+    g.add(pylon);
+  }
+
+  // ── 항법등: 좌현(+X) 적색, 우현(-X) 녹색, 꼬리 백색, 동체 위 적색 비콘 ──
+  const bulbGeo = new THREE.SphereGeometry(0.0055, 8, 8);
+  const port = new THREE.Mesh(bulbGeo, lightRed);
+  port.position.set(0.241, 0.017, -0.036);
+  g.add(port);
+  const starboard = new THREE.Mesh(bulbGeo, lightGreen);
+  starboard.position.set(-0.241, 0.017, -0.036);
+  g.add(starboard);
+  const tailLight = new THREE.Mesh(new THREE.SphereGeometry(0.0046, 8, 8), lightWhite);
+  tailLight.position.set(0, 0.004, -0.158);
+  g.add(tailLight);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 8, 8), lightRed);
+  beacon.position.set(0, 0.021, -0.018);
+  g.add(beacon);
+
+  g.scale.setScalar(1.95);
   return g;
 }
 

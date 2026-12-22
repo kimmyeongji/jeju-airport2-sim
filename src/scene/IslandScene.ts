@@ -184,6 +184,10 @@ export class IslandScene {
     this.controls.maxDistance = 420;
     this.controls.maxPolarAngle = 1.45;
     this.controls.update();
+    // 사용자가 직접 드래그·줌을 시작하면 진행 중인 카메라 이동 애니메이션보다 사용자 조작을 우선한다
+    this.controls.addEventListener('start', () => {
+      if (this.camAnim) this.camAnim = null;
+    });
 
     this.labelLayer = document.createElement('div');
     this.labelLayer.className = 'label-layer island-label-layer';
@@ -430,6 +434,10 @@ export class IslandScene {
   private extraDistanceLabel: { x: number; y: number; z: number; text: string } | null = null;
 
   private buildLabels() {
+    // 장소 라벨은 포인터 이벤트를 받지 않는다(라벨 위에서 드래그해도 지도가 자연스럽게 회전).
+    // 대신 라벨이 떠 있는 3D 위치에 보이지 않는 클릭용 타원체를 두어, 라벨을 누르면 기존 레이캐스트가 장소를 선택한다.
+    const pickGeo = new THREE.SphereGeometry(1, 10, 8);
+    const pickMat = new THREE.MeshBasicMaterial({ visible: false });
     for (const site of JEJU_ISLAND.sites) {
       const { x, z } = islandXZ(site.lat, site.lon);
       const isMajor = site.id === 'jeju-airport' || site.id === 'airport2';
@@ -439,14 +447,16 @@ export class IslandScene {
       el.className = `label island-label island-${site.color ? (isMajor ? 'major' : isNatural ? 'nature' : 'city') : 'city'}`;
       if (site.id === 'airport2') el.classList.add('is-site');
       el.innerHTML = `<span class="lbl-title">${site.name}</span><span class="lbl-sub">${site.sub}</span>`;
-      el.style.pointerEvents = 'auto';
-      el.style.cursor = 'pointer';
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.callbacks.onSelectSite(site.id);
-      });
+      el.style.pointerEvents = 'none';
       this.labelLayer.appendChild(el);
-      this.labels.push({ id: site.id, siteId: site.id, el, x, y: terrainY(x, z) + 0.05 + h + 0.55, z, pw: 0, ph: 0 });
+      const ly = terrainY(x, z) + 0.05 + h + 0.55;
+      this.labels.push({ id: site.id, siteId: site.id, el, x, y: ly, z, pw: 0, ph: 0 });
+      const pick = new THREE.Mesh(pickGeo, pickMat);
+      pick.position.set(x, ly - 0.15, z);
+      pick.scale.set(isMajor ? 4.8 : 4.0, 2.1, 4.0);
+      pick.userData.siteId = site.id;
+      this.scene.add(pick);
+      this.markersPick.push(pick);
     }
     if (this.extraDistanceLabel) {
       const el = document.createElement('div');
@@ -482,6 +492,12 @@ export class IslandScene {
       pos.sub(target).multiplyScalar(k).add(target);
       // 세로 화면에서는 섬이 오른쪽으로 치우쳐 라벨이 잘리지 않도록 시선 중심을 동쪽으로 살짝 옮긴다
       const shift = Math.min(6, (1.25 - this.camera.aspect) * 6.5);
+      target.x += shift;
+      pos.x += shift;
+    } else if (id === 'overview') {
+      // 가로 화면(데스크톱): 왼쪽 '장소 안내' 패널 폭만큼 섬을 왼쪽으로 살짝 옮겨
+      // 오른쪽 끝(성산·우도·상세 분석 영역) 라벨이 화면 밖으로 잘리지 않게 한다
+      const shift = Math.min(8, (this.camera.aspect - 1.25) * 14);
       target.x += shift;
       pos.x += shift;
     }
@@ -551,19 +567,25 @@ export class IslandScene {
       (ring.material as THREE.MeshBasicMaterial).opacity = 0.62 + 0.3 * Math.sin(this.time * 2.2);
     }
 
-    this.updateLabelPositions();
     this.renderer.render(this.scene, this.camera);
+    // 라벨은 반드시 '이번 프레임을 렌더한 직후'의 카메라 행렬로 투영한다.
+    // 렌더 전에 계산하면 이전 프레임의 matrixWorldInverse를 사용해 카메라를 움직일 때 라벨이 한 프레임(저프레임에서는 눈에 띄게) 뒤처진다.
+    this.camera.updateMatrixWorld();
+    this.updateLabelPositions();
   };
 
   private updateLabelPositions() {
     const w = this.viewW;
     const h = this.viewH;
-    // 카메라·화면 크기가 그대로면(정지 상태) DOM 갱신을 건너뛴다
     const cam = this.camera;
-    const camKey = `${w}|${h}|${this.selected ?? ''}|${cam.position.x.toFixed(4)},${cam.position.y.toFixed(4)},${cam.position.z.toFixed(4)}|${cam.quaternion.x.toFixed(5)},${cam.quaternion.y.toFixed(5)},${cam.quaternion.z.toFixed(5)},${cam.quaternion.w.toFixed(5)}`;
-    if (camKey === this.lastCamKey) return;
-    this.lastCamKey = camKey;
     const v = this.tmpVec;
+    // 스타일 쓰기는 값이 바뀐 경우에만 한다(매 프레임 계산하되 DOM 비용은 최소화)
+    const setOpacity = (el: HTMLDivElement, op: string) => {
+      if (el.style.opacity !== op) el.style.opacity = op;
+    };
+    const setTransform = (el: HTMLDivElement, tf: string) => {
+      if (el.style.transform !== tf) el.style.transform = tf;
+    };
     const order = [...this.labels].sort((a, b) => {
       const rank = (l: IslandLabel) => (l.id === 'distance' || l.id === 'area' ? 0 : l.siteId === this.selected ? 1 : l.siteId === 'airport2' ? 2 : l.siteId === 'jeju-airport' ? 3 : 4);
       return rank(a) - rank(b);
@@ -571,10 +593,8 @@ export class IslandScene {
     const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
     for (const l of order) {
       v.set(l.x, l.y, l.z).project(this.camera);
-      const visible = v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.06;
-      if (!visible) {
-        l.el.style.opacity = '0';
-        l.el.style.pointerEvents = 'none';
+      if (!(v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.06)) {
+        setOpacity(l.el, '0');
         continue;
       }
       const px = ((v.x + 1) / 2) * w;
@@ -583,6 +603,11 @@ export class IslandScene {
       const isArea = l.id === 'area';
       const lw = isArea ? 164 : isFixed ? 110 : l.siteId === 'airport2' || l.siteId === 'jeju-airport' ? 170 : 130;
       const lh = isArea ? 22 : isFixed ? 22 : 36;
+      // 라벨 전체(좌우 폭 포함)가 화면 안에 들어올 때만 표시한다(가장자리에서 반쪽만 잘리는 것 방지)
+      if (px - lw / 2 - 4 < 0 || px + lw / 2 + 4 > w) {
+        setOpacity(l.el, '0');
+        continue;
+      }
       let off = 0;
       // 고정 라벨(거리·분석 영역)은 겹쳐도 숨기지 않고, 장소 라벨만 겹치면 위로 올려 분리한다
       const tries = isFixed ? 1 : 8;
@@ -598,9 +623,9 @@ export class IslandScene {
       }
       const minBottom = (w < 700 ? 72 : 80) + lh;
       if (py + off < minBottom) off = minBottom - py;
-      l.el.style.opacity = '';
-      l.el.style.pointerEvents = isFixed ? 'none' : 'auto';
-      l.el.style.transform = `translate(-50%, -100%) translate(${px.toFixed(1)}px, ${(py + off).toFixed(1)}px)`;
+      setOpacity(l.el, '');
+      if (l.el.style.pointerEvents !== 'none') l.el.style.pointerEvents = 'none';
+      setTransform(l.el, `translate(-50%, -100%) translate(${px.toFixed(1)}px, ${(py + off).toFixed(1)}px)`);
     }
   }
 
