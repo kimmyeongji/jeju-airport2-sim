@@ -8,16 +8,19 @@
  *  - 몬테카를로(포아송)로 90% 구간을 제시한다.
  *  - 계절 도래 지수(season)는 GBIF 실제 관측 기록(성산읍 일대, src/data/birdObservations.ts)의 월별 기록 수를
  *    종군별로 정규화한 상대 지수다(관측 노력 편향 포함).
- *  - 공간밀도(핫스폿)·개체수·일중 활동·충돌 단면적은 실제 조사 자료가 아닌 합성 [가정]이다.
+ *  - 공간밀도장은 GBIF 좌표 기록(2010–2026, 24×24km 권역, src/data/birdSpatial.ts)을 0.25km 격자에
+ *    가우시안 커널(σ=1km)로 합산해 육지 평균=1로 정규화한 상대 분포를 사용한다.
+ *    단, 기록 수는 개체수가 아니며 탐조 노력 편향이 있고, 비행 고도 분포·개체수·충돌 단면적·
+ *    일중 활동·연평균 보정 K값과 절취 영향은 여전히 합성 [가정]이다.
  */
 import {
   BIRD_BASE,
   BIRD_BY_ID,
-  BIRD_HOTSPOTS,
   BIRD_SPECIES,
   BirdId,
   CALIBRATION_TARGET_PER_10K,
 } from '../data/birds';
+import { decodeSpatialField } from '../data/birdSpatial';
 import { OREUMS, SITE } from '../data/site';
 import { clamp, mulberry32, smoothstep } from './noise';
 import { EXTENT, World, coastDistKm, footprintSDF, sampleHeight } from './terrain';
@@ -43,10 +46,42 @@ function gauss(dx: number, dz: number, sx: number, sz: number): number {
   return Math.exp(-0.5 * ((dx / sx) * (dx / sx) + (dz / sz) * (dz / sz)));
 }
 
+let spatialRel: Record<BirdId, Float32Array> | null = null;
+
+/**
+ * GBIF 관측 기록 기반 상대 공간 밀도(육지 격자 평균 = 1)를 반환한다.
+ * 0.25km 격자(96×96)가 모델 격자와 동일하므로 그대로 대응한다.
+ */
+function getSpatialRel(): Record<BirdId, Float32Array> {
+  if (spatialRel) return spatialRel;
+  const rel = {} as Record<BirdId, Float32Array>;
+  for (const sp of BIRD_SPECIES) {
+    const raw = decodeSpatialField(sp.id);
+    let sum = 0;
+    let n = 0;
+    for (let iz = 0; iz < BGRID; iz++) {
+      const z = -EXTENT + (iz + 0.5) * BDX;
+      for (let ix = 0; ix < BGRID; ix++) {
+        const x = -EXTENT + (ix + 0.5) * BDX;
+        if (coastDistKm(x, z) > 0.1) {
+          sum += raw[ix + iz * BGRID];
+          n++;
+        }
+      }
+    }
+    const mean = sum / Math.max(1, n);
+    for (let i = 0; i < raw.length; i++) raw[i] = raw[i] / mean;
+    rel[sp.id] = raw;
+  }
+  spatialRel = rel;
+  return rel;
+}
+
 /** 오름 절취 집합에 따른 종별 공간 밀도장(상대값) 생성 */
 export function buildBirdFields(cutIds: string[]): BirdFields {
   const cutSet = new Set(cutIds);
   const fields = {} as BirdFields;
+  const rel = getSpatialRel();
   for (const s of BIRD_SPECIES) fields[s.id] = new Float32Array(BGRID * BGRID);
 
   for (let iz = 0; iz < BGRID; iz++) {
@@ -58,40 +93,38 @@ export function buildBirdFields(cutIds: string[]): BirdFields {
       const land = smoothstep(-0.08, 0.35, d);
       const sdf = footprintSDF(x, z);
       const inFrac = 1 - smoothstep(-0.08, 0.04, sdf); // 부지 내부일수록 1
-      const coastProx = Math.exp(-Math.pow(d / 1.9, 2));
 
       for (const sp of BIRD_SPECIES) {
-        let v = BIRD_BASE[sp.id];
-        for (const h of BIRD_HOTSPOTS[sp.id]) {
-          v += h.amp * gauss(x - h.x, z - h.z, h.sx, h.sz);
-        }
+        // 공간 분포의 기본값 = GBIF 관측 기록 기반 상대 밀도(육지 평균 1) + 최소 바탕값
+        let v = rel[sp.id][idx] + BIRD_BASE[sp.id] * 0.5;
 
         if (sp.id === 'resident') {
-          // 공항 초지 유인: 부지 경계 바로 밖 고리에서 높고, 부지 안은 통제로 50% 감소
-          v += 0.62 * Math.exp(-Math.pow(Math.max(sdf, 0) / 0.45, 2));
-          // 절취된 오름 정상부(평탄해진 초지) 유인
+          // [가정] 공항 초지 유인: 부지 경계 바로 밖 고리에서 높고, 부지 안은 통제로 35% 감소
+          v += 0.3 * Math.exp(-Math.pow(Math.max(sdf, 0) / 0.45, 2));
+          // [가정] 절취된 오름 정상부(평탄해진 초지) 유인
           OREUMS.forEach((o) => {
             if (!cutSet.has(o.id)) return;
-            v += 0.55 * gauss(x - o.x, z - o.z, 0.55 * o.radius, 0.55 * o.radius);
+            v += 0.25 * gauss(x - o.x, z - o.z, 0.55 * o.radius, 0.55 * o.radius);
           });
-          v *= land * (1 - 0.5 * inFrac);
+          v *= land * (1 - 0.35 * inFrac);
         } else if (sp.id === 'migrant') {
-          // 절취 오름 초지도 이동성 조류의 휴식지로 일부 이용
+          // [가정] 절취 오름 초지도 이동성 조류의 휴식지로 일부 이용
           OREUMS.forEach((o) => {
             if (!cutSet.has(o.id)) return;
-            v += 0.2 * gauss(x - o.x, z - o.z, 0.5 * o.radius, 0.5 * o.radius);
+            v += 0.1 * gauss(x - o.x, z - o.z, 0.5 * o.radius, 0.5 * o.radius);
           });
-          v *= land * (1 - 0.5 * inFrac);
+          v *= land * (1 - 0.35 * inFrac);
         } else if (sp.id === 'gull') {
-          v *= coastProx * (1 - 0.4 * inFrac);
+          v *= land * (1 - 0.35 * inFrac);
         } else {
-          // 맹금류: 절취되지 않은 오름 정상부·능선을 이용, 절취되면 이용도 급감
+          // [가정] 맹금류: 절취되지 않은 오름 정상부·능선을 이용, 절취되면 이용도 감소
           OREUMS.forEach((o) => {
             const f = gauss(x - o.x, z - o.z, 0.55 * o.radius, 0.55 * o.radius);
-            v += (cutSet.has(o.id) ? 0.12 : 1.0) * f;
+            v += (cutSet.has(o.id) ? 0.04 : 0.25) * f;
           });
+          v *= land;
         }
-        fields[sp.id][idx] = clamp(v, 0, 1.6);
+        fields[sp.id][idx] = clamp(v, 0, 40);
       }
     }
   }

@@ -5,6 +5,7 @@ import type { RiskResult } from '../sim/birds';
 import { OREUMS, type PresetKey } from '../data/site';
 import { BIRD_SPECIES, HABITAT_SITES, MIGRATION_SEASONS, migrationOf, migrationSeasonOf } from '../data/birds';
 import { GBIF_OBS } from '../data/birdObservations';
+import { BIRD_SPATIAL } from '../data/birdSpatial';
 import { formatVolume, type ScenarioResult } from '../sim/scenario';
 
 export interface ChartDatum {
@@ -183,7 +184,38 @@ export function RightPanel(props: Props) {
               </div>
             ))}
           </div>
-          <p className="footnote">구간별 값도 같은 가정 위에서 계산된 상대 비교용 수치입니다. 히트맵·핫스폿·충돌 단면적은 모두 합성 가정입니다.</p>
+          <p className="footnote">구간별 값도 같은 가정 위에서 계산된 상대 비교용 수치입니다. 공간 분포는 GBIF 좌표 기록 기반이지만 고도분포·개체수·충돌 단면적·보정 K값은 가정입니다.</p>
+        </Accordion>
+
+        <Accordion title="관측 분포 · 검증" meta="GBIF 좌표 기록 기반">
+          <div className="op-list obs-list">
+            <div className="op-row">
+              <span>사용 관측 기록 ({BIRD_SPATIAL.period})</span>
+              <b>{BIRD_SPATIAL.recordsUsed.toLocaleString()}건</b>
+            </div>
+            <div className="op-row">
+              <span>공간 분포 방법</span>
+              <b>0.25km 격자 · σ{BIRD_SPATIAL.sigmaKm}km</b>
+            </div>
+            <div className="op-row">
+              <span>시간 분할 검증 (2023–2026)</span>
+              <b>12.3–21.5× 평균</b>
+            </div>
+            <div className="op-row">
+              <span>기존 모식 핫스폿이 덮은 기록</span>
+              <b>29.9–44.1%</b>
+            </div>
+            <div className="op-row">
+              <span>관측 분포 반영 후 위험 비중 (10월 07시)</span>
+              <b>갈매기 50 · 텃새 27 · 철새 22%</b>
+            </div>
+          </div>
+          <p className="footnote">
+            GBIF class Aves 좌표 기록 {BIRD_SPATIAL.recordsRaw.toLocaleString()}건 중 좌표 불확실도 5km 초과·종군 미분류를 뺀{' '}
+            {BIRD_SPATIAL.recordsUsed.toLocaleString()}건(2010–2026, 24×24km)을 가우시안 커널(σ=1km)로 합산해 육지 평균=1로 정규화했습니다.
+            과거 2010–2022년으로 만든 분포에서 2023–2026년 기록 위치의 밀도가 격자 평균보다 12.3–21.5배 높았고, 기존 모식 핫스폿(2σ)은 실제 기록의 29.9–44.1%만 포함했습니다.
+            다만 기록 수는 개체수가 아니고 eBird·iNaturalist 등 탐조 노력이 많은 해안·마을에 치우치며, 비행 고도·개체수·충돌 단면적·일중 활동·K값은 여전히 가정입니다.
+          </p>
         </Accordion>
 
         <Accordion title="지도 기호 읽는 법" meta="기호에 마우스를 올리면 지도에서 강조">
@@ -298,8 +330,8 @@ export function RightPanel(props: Props) {
           </p>
           <p className="mig-note">
             <b>계절 도래 지수는 GBIF 실제 관측 기록</b>(성산읍 일대 {GBIF_OBS.bbox}, {GBIF_OBS.totalRecords.toLocaleString()}건 · {GBIF_OBS.retrieved} 조회, eBird 중심)의
-            월별 분포를 종군별로 정규화한 값입니다. 관측 기록 수는 실제 개체수가 아니라 탐조 노력의 영향을 받습니다. <b>서식지 위치·범위·개체수는 모식·합성 가정</b>이며, 이동
-            방향(봄 남→북 / 가을 북→남)만 동아시아–대양주 철새이동경로(EAAF)의 일반적 방향을 참고했습니다.
+            월별 분포를 종군별로 정규화한 값입니다. <b>공간 분포도 GBIF 좌표 기록을 커널 밀도로 평활해 반영</b>했지만, 기록 수는 개체수가 아니라 탐조 노력의 영향을 받습니다.{' '}
+            <b>개체수·고도분포·충돌 단면적·일중 활동·보정 K값은 합성 가정</b>이며, 이동 방향(봄 남→북 / 가을 북→남)은 EAAF의 일반적 방향을 참고했습니다.
           </p>
         </div>
         <MonthChart chart={chart} monthIdx={monthIdx} presetKey={presetKey} onMonth={onMonth} onSelectInfo={onSelectInfo} />
@@ -346,7 +378,7 @@ export function RightPanel(props: Props) {
         </div>
         <p className="chart-explain">
           오름을 누르면 상세 카드가 열립니다. KDI 방식은 OLS를 넘는 <b>9곳</b>만 절취하며, <b>은월봉</b>은 단순화 OLS 허용고도(원거리
-          약 200m)보다 낮아 영향 없음으로 계산됩니다.
+          약 200m)보다 낮아 영향 없음으로 계산됩니다. 영향 없는 오름은 지도 라벨에 표시하지 않고 이 목록에서만 확인할 수 있습니다.
         </p>
         <Accordion title="오름 10곳 목록 · 절취 토글" meta={`현재 ${cutCount}곳 절취`}>
           <div className="oreum-list">

@@ -1609,6 +1609,9 @@ export class SimulationScene {
     if (show) {
       // 오름 라벨 — 현재 시나리오에서 잘리거나 장애물로 남는 오름이 우선순위를 가진다
       state.scenario.stats.forEach((st) => {
+        // 절취·저촉이 없는 오름(예: 은월봉 — OLS 권역 밖)은 지도 라벨을 띄우지 않는다.
+        // 검토 목록·상세 카드에서만 맥락으로 확인할 수 있다.
+        if (st.status === 'clear') return;
         const o = OREUMS.find((x) => x.id === st.id)!;
         let sub = '';
         let kind: string = st.status;
