@@ -97,7 +97,7 @@ export function TopBar({
           </p>
         </div>
         <span className="badge badge-demo" title="지형은 SRTM 실측 고도, 지명은 OSM 좌표. 활주로 기준점·OLS·비행경로·조류·숨골 침수 모델은 추정·가정입니다">
-          {mode === 'island' ? '실측 지형 모형 · v0.10' : topic === 'birds' ? '버드스트라이크 모델 · 가정 기반' : '숨골·침수 모식 모델 · 가정 기반'}
+          {mode === 'island' ? '실측 지형 모형 · v0.11' : topic === 'birds' ? '버드스트라이크 모델 · 가정 기반' : '숨골·침수 모식 모델 · 가정 기반'}
         </span>
       </div>
 

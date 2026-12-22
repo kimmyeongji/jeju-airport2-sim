@@ -1,4 +1,5 @@
 import { observedSeasonIndex } from './birdObservations';
+import { PLACES } from './site';
 
 /**
  * 조류(버드스트라이크) 모델 데이터.
@@ -145,7 +146,7 @@ export const BIRD_HOTSPOTS: Record<BirdId, Hotspot[]> = {
     // 동부 해안 철새 서식지: 하도종달 철새도래지, 성산 연안, 우도 연안
     // 하도종달 철새도래지는 PLACES의 서식지 라벨(단일 라벨)과 같은 지점이므로 여기서는 라벨을 붙이지 않는다
     { x: 2.646, z: -9.728, sx: 0.55, sz: 0.75, amp: 1.15, infoId: 'habitat:hado' },
-    { x: 2.45, z: -7.85, sx: 0.5, sz: 0.6, amp: 0.7, infoId: 'hotspot:farm' },
+    { x: 2.45, z: -7.85, sx: 0.5, sz: 0.6, amp: 0.7, label: '종달·성산 연안 농경지', infoId: 'hotspot:farm' },
     { x: 4.95, z: -5.5, sx: 0.45, sz: 0.6, amp: 0.55 },
     { x: 6.85, z: -10.05, sx: 0.7, sz: 0.65, amp: 0.65, infoId: 'habitat:udo' },
   ],
@@ -160,6 +161,41 @@ export const BIRD_HOTSPOTS: Record<BirdId, Hotspot[]> = {
   ],
   raptor: [],
 };
+
+/**
+ * 지도에 이름을 붙이는 서식지·핫스폿 전체 목록(단일 출처).
+ * - PLACES의 실제 지명 위치(하도종달·오조리·우도 연안)를 먼저, 라벨이 있는 모식 핫스폿을 뒤에 둔다.
+ * - 지도 라벨과 범례 목록이 같은 목록을 쓰므로 이름 없는 서식지가 남지 않는다.
+ */
+export interface HabitatSite {
+  infoId: string;
+  name: string;
+  sub?: string;
+  x: number;
+  z: number;
+  /** 실제 지명·해안 위치(OSM) 기반인지, 모식 핫스폿인지 */
+  basis: 'place' | 'model';
+}
+
+export const HABITAT_SITES: HabitatSite[] = (() => {
+  const list: HabitatSite[] = PLACES.filter((p) => p.kind === 'habitat').map((p) => ({
+    infoId: `habitat:${p.id === 'udo-coast' ? 'udo' : p.id}`,
+    name: p.name,
+    sub: p.sub,
+    x: p.x,
+    z: p.z,
+    basis: 'place' as const,
+  }));
+  const seen = new Set(list.map((s) => s.infoId));
+  for (const sp of BIRD_SPECIES) {
+    for (const h of BIRD_HOTSPOTS[sp.id]) {
+      if (!h.label || !h.infoId || seen.has(h.infoId)) continue;
+      seen.add(h.infoId);
+      list.push({ infoId: h.infoId, name: h.label, x: h.x, z: h.z, basis: 'model' });
+    }
+  }
+  return list;
+})();
 
 export const BIRD_BASE: Record<BirdId, number> = {
   gull: 0.12,

@@ -1931,16 +1931,17 @@ input:checked + .switch-sm::after {
 }
 
 /* 상세 모드: 철새 서식지 · 숨골 · 침수 라벨 */
+/* v0.11: 서식지·핫스폿은 부제 없이 한 줄로 통일해 지도 위 글자량을 줄인다 */
 .label-habitat {
-  padding: 4px 9px 5px;
+  padding: 2px 7px 3px;
   border-left: 3px solid #5eead4;
   border-color: rgba(94, 234, 212, 0.4);
-  background: rgba(6, 26, 30, 0.88);
+  background: rgba(6, 26, 30, 0.9);
 }
 
 .label-habitat .lbl-title {
   color: #ccfbf1;
-  font-size: 11px;
+  font-size: 10.5px;
 }
 
 .label-habitat .lbl-sub {
@@ -3925,14 +3926,83 @@ details.fold[open] > summary {
   opacity: 0.14;
 }
 
-.label-layer.labels-emph-hotspots .label:not(.label-hotspot) {
+.label-layer.labels-emph-hotspots .label:not(.label-habitat) {
   opacity: 0.14;
 }
 
-.label-layer.labels-emph-hotspots .label-hotspot {
+.label-layer.labels-emph-hotspots .label-habitat {
   border-color: rgba(255, 176, 32, 0.95);
   box-shadow: 0 0 0 2px rgba(255, 176, 32, 0.4), 0 0 24px rgba(255, 120, 40, 0.55);
   z-index: 5;
+}
+
+/* 범례 안 서식지·핫스폿 목록 (v0.11) — 지도 위 모든 서식지를 한눈에 확인 */
+.habitat-list {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.hl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.hl-head b {
+  color: #ccfbf1;
+  font-size: 11px;
+}
+
+.hl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.32);
+  background: rgba(6, 26, 30, 0.7);
+  color: #ccfbf1;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.hl-chip:hover {
+  background: rgba(20, 70, 74, 0.85);
+  border-color: rgba(94, 234, 212, 0.75);
+}
+
+.hl-chip i {
+  font-style: normal;
+  font-size: 8px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 5px;
+  color: #e2d4ff;
+  background: rgba(24, 16, 40, 0.9);
+  border: 1px dashed rgba(192, 132, 252, 0.7);
+}
+
+.hl-chip.hl-model {
+  border-color: rgba(255, 176, 32, 0.38);
+  color: #ffe6b0;
+}
+
+.hl-chip.hl-model:hover {
+  background: rgba(70, 45, 8, 0.8);
+  border-color: rgba(255, 176, 32, 0.8);
 }
 
 /* ── 2단계: 상세 카드(InfoDrawer) ── */

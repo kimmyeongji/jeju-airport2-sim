@@ -27,7 +27,7 @@ export function MethodModal({ onClose }: Props) {
         <div className="modal-head">
           <div>
             <h2>방법론 · 가정 · 출처</h2>
-            <p>v0.10 — 제주 제2공항 시뮬레이션 · 첫 화면 = 제2공항 상세 시뮬레이션 · 3단계 정보 위계(핵심 KPI → 상세 카드 → 해설 드로어·투어) · 사계절 이동 추이(GBIF 실제 관측 기록 기반 계절 지수 + EAAF 이동 방향) · 성산읍 마을·사라질 농지(ESA WorldCover 2021 10m + OSM 리 경계) · 라벨 LOD/실선 지시선 · 흰색 정밀 항공기 모델 · 인터랙티브 범례 · 숨골·침수 모식 모델 포함</p>
+            <p>v0.11 — 제주 제2공항 시뮬레이션 · 첫 화면 = 제2공항 상세 시뮬레이션 · 3단계 정보 위계(핵심 KPI → 상세 카드 → 해설 드로어·투어) · 사계절 이동 추이(GBIF 실제 관측 기록 기반 계절 지수 + EAAF 이동 방향) · 성산읍 마을·사라질 농지(ESA WorldCover 2021 10m + OSM 리 경계) · 서식지·핫스폿 6곳 한 줄 라벨·범례 목록 · 라벨 LOD/실선 지시선 · 흰색 정밀 항공기 모델 · 인터랙티브 범례 · 숨골·침수 모식 모델 포함</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="닫기">
             ✕

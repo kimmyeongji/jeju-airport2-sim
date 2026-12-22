@@ -41,7 +41,7 @@ const LAYER_META: { key: keyof LayerState; label: string; hint: string; dot: str
   { key: 'paths', label: '비행경로 · 항공기', hint: '접근(하늘색) / 출발(주황)', dot: '#38bdf8' },
   { key: 'heatmap', label: '위험 히트맵', hint: '경로 주변 국소 기대 충돌 밀도', dot: 'linear-gradient(135deg,#22d3ee,#fde047,#ef4444)' },
   { key: 'birds', label: '조류 에이전트', hint: '종별 색상, 개체 수는 과장', dot: '#a3e635' },
-  { key: 'hotspots', label: '조류 서식지·핫스폿 라벨', hint: '하도종달 철새도래지·우도 연안 등 (모식)', dot: '#5eead4' },
+  { key: 'hotspots', label: '조류 서식지·핫스폿 라벨', hint: '이름이 붙은 서식지 6곳 · 모두 모식 범위', dot: '#5eead4' },
   { key: 'sumgol', label: '숨골 · 침수 수면', hint: '숨골 표식, 온평천(모식), 저지대 침수', dot: '#3b82f6' },
   { key: 'labels', label: '오름 · 시설 라벨', hint: '오름 상태와 절취 깊이 표시', dot: '#e6edf7' },
   { key: 'landuse', label: '농지 · 사라질 농지 (리 마을)', hint: '초록=농지, 주황=계획 부지 안 농지 · 리 이름 표시', dot: 'linear-gradient(135deg,#4ade80,#f97316)' },

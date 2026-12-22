@@ -3,7 +3,7 @@ import { fmtHour, heroLineBirds, scenarioLabel } from '../content/explain';
 import { MONTHS, MONTHS_EN } from '../sim/engine';
 import type { RiskResult } from '../sim/birds';
 import { OREUMS, type PresetKey } from '../data/site';
-import { MIGRATION_SEASONS, migrationOf, migrationSeasonOf } from '../data/birds';
+import { HABITAT_SITES, MIGRATION_SEASONS, migrationOf, migrationSeasonOf } from '../data/birds';
 import { GBIF_OBS } from '../data/birdObservations';
 import { formatVolume, type ScenarioResult } from '../sim/scenario';
 
@@ -52,7 +52,7 @@ const BIRD_LEGEND: { key: string; swatch: string; title: string; desc: string; i
     desc: '서식지·핫스폿의 영향권(모식). 바깥 고정 테두리가 최대 범위이고 파형은 그 안을 퍼집니다. 강한 서식지일수록 큽니다.',
   },
   { key: 'birds', swatch: 'ml-bird', title: '붉은 새', desc: '활주로·접근 구간(좌우 2km·남북 7km)에 머무는 위험 조류. 종 색 새는 그 밖의 개체입니다.', icon: 'bird' },
-  { key: 'hotspots', swatch: 'ml-warn', title: '⚠ 라벨 (점선 배지 모식)', desc: '하도종달 철새도래지·우도 연안 등 철새 서식지입니다. 점선 "모식" 배지는 실제 조사 경계가 아닌 개념 위치임을 뜻합니다.', icon: '⚠' },
+  { key: 'hotspots', swatch: 'ml-warn', title: '서식지 라벨 (모식 배지)', desc: '하도종달·오조리·우도 연안 등 이름이 붙은 서식지·핫스폿입니다. 점선 "모식" 배지는 실제 조사 경계가 아닌 개념 위치임을 뜻하며, 파형이 퍼지는 곳에는 모두 라벨이 있습니다.', icon: '⚠' },
 ];
 
 export function RightPanel(props: Props) {
@@ -214,6 +214,26 @@ export function RightPanel(props: Props) {
                 </span>
               </button>
             ))}
+          </div>
+          <div className="habitat-list">
+            <div className="hl-head">
+              <b>서식지 · 핫스폿 {HABITAT_SITES.length}곳</b>
+              <span>누르면 상세 카드가 열립니다</span>
+            </div>
+            <div className="hl-chips">
+              {HABITAT_SITES.map((s) => (
+                <button
+                  key={s.infoId}
+                  type="button"
+                  className={`hl-chip hl-${s.basis}`}
+                  onClick={() => onSelectInfo(s.infoId)}
+                  title={s.basis === 'place' ? '실제 지명 위치 기반 · 범위는 모식' : '모식 핫스폿'}
+                >
+                  {s.name}
+                  <i>{s.basis === 'place' ? '위치 실측' : '모식'}</i>
+                </button>
+              ))}
+            </div>
           </div>
         </Accordion>
       </section>

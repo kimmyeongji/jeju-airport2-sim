@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { BIRD_HOTSPOTS, BIRD_SPECIES, BIRD_BY_ID, type BirdId } from '../data/birds';
+import { BIRD_HOTSPOTS, BIRD_SPECIES, BIRD_BY_ID, HABITAT_SITES, type BirdId } from '../data/birds';
 import { LANDUSE_GRID, SEONGSAN_VILLAGES } from '../data/landuse';
 import { JEJU_DEM } from '../data/jejuDem';
 import { JEJU_ISLAND, LANDMARKS, OREUMS, PLACES, SITE, toLatLon, toXZ } from '../data/site';
@@ -1359,8 +1359,9 @@ export class SimulationScene {
         const key = `${h.x}|${h.z}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        // 이름 붙은 주요 서식지와 강도가 큰 핫스폿만 경보 파형을 띄운다(너무 많으면 의미가 흐려짐)
-        if (!h.label && h.amp < 0.85) continue;
+        // 이름이 붙은 주요 핫스폿(상세 카드가 있는 곳)만, 강도 0.7 이상일 때만 파형을 띄운다.
+        // 파형이 퍼지는 모든 자리에는 지도 라벨이 함께 표시된다(이름 없는 서식지 없음).
+        if (!h.infoId || h.amp < 0.7) continue;
         const g = sampleHeight(state.scenario.finalH, h.x, h.z);
         const y = Math.max(g, 2) * 0.001 * exag + 0.06;
         // 영향권 반경: 핫스폿의 공간 범위(σ)에 비례. 파형은 이 반경 안에서만 퍼져 나간다.
@@ -1380,8 +1381,8 @@ export class SimulationScene {
         boundary.position.set(h.x, y - 0.004, h.z);
         boundary.renderOrder = 5;
         this.hazardGroup.add(boundary);
-        // 강도(amp)가 큰 서식지일수록 파형을 3겹으로, 약한 곳은 2겹으로
-        const layers = h.amp >= 0.9 || h.label ? 3 : 2;
+        // 파형은 어느 서식지나 2겹으로 통일해 시각적 소음을 줄인다
+        const layers = 2;
         for (let k = 0; k < layers; k++) {
           const mat = new THREE.MeshBasicMaterial({
             color: k === 0 ? '#ffb020' : '#ff3b30',
@@ -1657,21 +1658,38 @@ export class SimulationScene {
           });
         }
       }
+      // 서식지가 아닌 일반 장소 라벨(혼인지 등). 서식지·핫스폿은 아래 HABITAT_SITES에서 한 번에 그린다.
       for (const pl of PLACES) {
+        if (pl.kind === 'habitat') continue;
         const g = sampleHeight(state.scenario.finalH, pl.x, pl.z);
-        const isHabitat = pl.kind === 'habitat';
         defs.push({
           id: `place-${pl.id}`,
-          kind: isHabitat ? 'habitat' : 'landmark',
+          kind: 'landmark',
           title: pl.name,
           sub: pl.sub,
           x: pl.x,
-          y: Math.max(g, 2) * 0.001 * exag + (isHabitat ? 0.16 : 0.05),
+          y: Math.max(g, 2) * 0.001 * exag + 0.05,
           z: pl.z,
-          infoId: isHabitat ? `habitat:${pl.id === 'udo-coast' ? 'udo' : pl.id}` : undefined,
-          badge: isHabitat ? '모식' : undefined,
-          prio: pl.id === 'hado' || pl.id === 'ojo' ? 0 : 2,
+          prio: 2,
         });
+      }
+      // 서식지·핫스폿 라벨: 모두 같은 모양의 한 줄 라벨(부제 없음) + '모식' 배지.
+      // 기본 상세 시점에서도 빠짐없이 보이도록 prio 0을 주고, 겹치면 지시선으로 비켜 배치한다.
+      if (state.layers.hotspots) {
+        for (const hs of HABITAT_SITES) {
+          const g = sampleHeight(state.scenario.finalH, hs.x, hs.z);
+          defs.push({
+            id: `habitat-${hs.infoId}`,
+            kind: 'habitat',
+            title: hs.name,
+            x: hs.x,
+            y: Math.max(g, 2) * 0.001 * exag + 0.16,
+            z: hs.z,
+            infoId: hs.infoId,
+            badge: '모식',
+            prio: 0,
+          });
+        }
       }
       defs.push({
         id: 'airport',
@@ -1761,26 +1779,6 @@ export class SimulationScene {
         z: s.z,
         prio: 2,
       });
-    }
-
-    if (state.layers.hotspots) {
-      for (const sp of BIRD_SPECIES) {
-        for (const h of BIRD_HOTSPOTS[sp.id]) {
-          if (!h.label) continue;
-          const g = sampleHeight(state.scenario.finalH, h.x, h.z);
-          defs.push({
-            id: `hot-${h.label}`,
-            kind: 'hotspot',
-            title: h.label,
-            x: h.x,
-            y: Math.max(g, 4) * 0.001 * exag + 0.14,
-            z: h.z,
-            infoId: h.infoId,
-            badge: '모식',
-            prio: 2,
-          });
-        }
-      }
     }
 
     if (state.layers.labels && state.layers.sumgol) {
@@ -2153,8 +2151,8 @@ export class SimulationScene {
 
     const rank = (d: LabelDef): number => {
       if (d.id === this.hoverLabelId) return -1;
-      // 범례에서 '⚠ 라벨'을 강조하는 동안에는 서식지(핫스폿) 라벨이 다른 라벨보다 먼저 자리를 잡는다
-      if (emp === 'hotspots' && d.kind === 'hotspot') return 0;
+      // 범례에서 서식지·핫스폿을 강조하는 동안에는 서식지 라벨이 다른 라벨보다 먼저 자리를 잡는다
+      if (emp === 'hotspots' && d.kind === 'habitat') return 0;
       if (d.oreumId && d.oreumId === sel) return 0;
       if (d.kind.startsWith('island-')) {
         if (!farMode) return 99;
