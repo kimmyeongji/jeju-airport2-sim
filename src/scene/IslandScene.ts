@@ -130,6 +130,7 @@ const FOCUS: Record<string, { pos: [number, number, number]; target: [number, nu
   udo: { pos: [28, 12, 3], target: [37.5, 0.4, -14.2] },
   hallasan: { pos: [20, 20, 28], target: [-1.9, 2.6, 2.0] },
   seongsan: { pos: [24, 10, 3], target: [36.3, 0.5, -8.7] },
+  ojo: { pos: [24, 11, 4], target: [34.6, 0.4, -10.4] },
 };
 
 export class IslandScene {
@@ -336,8 +337,8 @@ export class IslandScene {
       const g = new THREE.Group();
       const color = new THREE.Color(site.color);
       const isMajor = site.id === 'jeju-airport' || site.id === 'airport2';
-      const isNatural = site.id === 'seongsan' || site.id === 'udo' || site.id === 'hallasan';
-      const h = isMajor ? 6.2 : site.id === 'hado' ? 5.0 : isNatural ? 3.4 : 2.6;
+      const isNatural = site.id === 'seongsan' || site.id === 'udo' || site.id === 'hallasan' || site.id === 'ojo';
+      const h = isMajor ? 6.2 : site.id === 'hado' ? 5.0 : site.id === 'ojo' ? 4.2 : isNatural ? 3.4 : 2.6;
       const r = isMajor ? 0.55 : 0.4;
 
       const stem = new THREE.Mesh(
@@ -448,8 +449,8 @@ export class IslandScene {
     for (const site of JEJU_ISLAND.sites) {
       const { x, z } = islandXZ(site.lat, site.lon);
       const isMajor = site.id === 'jeju-airport' || site.id === 'airport2';
-      const isNatural = site.id === 'seongsan' || site.id === 'udo' || site.id === 'hallasan';
-      const h = isMajor ? 6.2 : site.id === 'hado' ? 5.0 : isNatural ? 3.4 : 2.6;
+      const isNatural = site.id === 'seongsan' || site.id === 'udo' || site.id === 'hallasan' || site.id === 'ojo';
+      const h = isMajor ? 6.2 : site.id === 'hado' ? 5.0 : site.id === 'ojo' ? 4.2 : isNatural ? 3.4 : 2.6;
       const el = document.createElement('div');
       el.className = `label island-label island-${site.color ? (isMajor ? 'major' : isNatural ? 'nature' : 'city') : 'city'}`;
       if (site.id === 'airport2') el.classList.add('is-site');
@@ -625,13 +626,15 @@ export class IslandScene {
         if (l.siteId === 'airport2') return 1;
         if (l.siteId === 'hallasan') return 2;
         if (l.siteId === 'jeju-airport') return 3;
-        if (l.siteId === 'seongsan' || l.siteId === 'hado') return 5;
+        if (l.siteId === 'seongsan' || l.siteId === 'hado' || l.siteId === 'ojo') return 5;
         return 6;
       }
       if (isFixed) return 0;
       if (l.siteId === this.selected) return 1;
       if (l.siteId === 'airport2') return 2;
       if (l.siteId === 'jeju-airport') return 3;
+      // 오조리 철새도래지는 동부 해안(성산·우도·하도종달) 라벨 더미에서도 먼저 자리를 잡도록 한 단계 위 우선순위
+      if (l.siteId === 'ojo') return 3.5;
       return 4;
     };
     const order = [...this.labels].sort((a, b) => rank(a) - rank(b));
@@ -664,8 +667,9 @@ export class IslandScene {
         hide(l.el);
         continue;
       }
-      // 겹침 회피는 최대 1칸 위로만(기준점에서 40px 이내) — 그 이상 벌어지면 숨기고, 올라간 경우 지시선으로 마커와 연결한다.
-      const tries = isFixed ? 1 : 2;
+      // 겹침 회피는 데스크톱 2칸(약 80px)·모바일 1칸(약 25px) 위로까지만 허용한다.
+      // 올라간 라벨은 실선 지시선으로 마커와 연결하고, 그 자리에도 겹치면 숨긴다.
+      const tries = isFixed ? 1 : compact ? 2 : 3;
       let off = 0;
       let ok = false;
       for (let k = 0; k < tries; k++) {

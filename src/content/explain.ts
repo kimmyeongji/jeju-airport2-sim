@@ -224,7 +224,7 @@ function oreumCard(o: (typeof OREUMS)[number], st: OreumStat, ctx: InfoContext):
 
 const HABITAT_INFO: Record<
   string,
-  { category: string; title: string; subtitle: string; summary: string; species: BirdId[]; badges: InfoBadge[]; extra?: string }
+  { category: string; title: string; subtitle: string; summary: string; species: BirdId[]; badges: InfoBadge[]; extra?: string | string[] }
 > = {
   'habitat:hado': {
     category: '철새 서식지',
@@ -240,6 +240,21 @@ const HABITAT_INFO: Record<
     ],
     extra:
       '이동 방향(봄 남→북 / 가을 북→남)은 EAAF의 일반적 방향을 참고했을 뿐, 이 모델의 월별 도래량·서식지 분포는 실제 조류 조사(개체수·가락지·GPS 추적)에서 나온 값이 아닙니다.',
+  },
+  'habitat:ojo': {
+    category: '철새 서식지',
+    title: '오조리 철새도래지',
+    subtitle: '성산읍 오조리 · 오조천 하구(한도교 일대)',
+    summary:
+      '성산일출봉 서쪽 오조천 하구와 주변 농경지·습지는 월동 오리류와 도요·물떼새가 머무는 제주 동부 해안의 철새 도래지로 알려져 있습니다. 하도리·성산과 함께 동부 해안 철새 서식지 벨트를 이룹니다. 이 시뮬레이터에서는 위치를 참고용으로 표시하며, 기대 충돌 계산의 별도 핫스폿 밀도에는 반영하지 않았습니다.',
+    species: [],
+    badges: [
+      { kind: 'real', note: '오조리·오조천 하구 위치(OpenStreetMap 좌표 기반 대표 지점)' },
+      { kind: 'schematic', note: '서식지 범위·경계는 모식 — 실제 조사 경계가 아님' },
+      { kind: 'model', note: '이 지점의 개체수·도래량은 위험 계산에 별도 반영하지 않음(위치 참고용)' },
+    ],
+    extra:
+      '오조리 철새도래지는 하도리·성산과 함께 제주 동부 해안의 철새 서식지 벨트로 언급되는 곳입니다. 이 모델의 서식지 분포·개체수는 실제 조사가 아닌 모식·합성 가정이며, 오조리는 라벨·위치만 추가한 상태입니다.',
   },
   'habitat:udo': {
     category: '철새 서식지',
@@ -295,8 +310,9 @@ function habitatCard(id: string, ctx: InfoContext): InfoCardData | null {
   const info = HABITAT_INFO[id];
   if (!info) return null;
   const spot = (Object.keys(BIRD_HOTSPOTS) as BirdId[]).flatMap((sp) => BIRD_HOTSPOTS[sp]).find((h) => h.infoId === id);
-  const sitePos = { x: 0, z: 0 };
-  const distKm = spot ? Math.hypot(spot.x - sitePos.x, spot.z - sitePos.z) : null;
+  // 핫스폿에 없는 서식지(예: 오조리 — 위치만 표시)는 PLACES 좌표로 ARP까지 거리를 계산한다
+  const place = PLACES.find((p) => p.id === id.replace('habitat:', '') || (id === 'habitat:udo' && p.id === 'udo-coast'));
+  const distKm = spot ? Math.hypot(spot.x, spot.z) : place ? Math.hypot(place.x, place.z) : null;
   const spShares = riskSharesFor(ctx.risk, info.species);
   const seasonIdx = ctx.monthIdx;
   const seasonNotes = info.species
@@ -320,7 +336,7 @@ function habitatCard(id: string, ctx: InfoContext): InfoCardData | null {
     badges: info.badges,
     extra: [
       '지도에서는 점선 배지가 붙은 라벨(서식지·핫스폿)이 모두 모식 위치입니다. 범례의 "지도 기호 읽는 법"에서 원형 파형·붉은 새의 의미를 확인할 수 있습니다.',
-      ...(info.extra ?? []),
+      ...(info.extra ? (Array.isArray(info.extra) ? info.extra : [info.extra]) : []),
     ],
   };
 }

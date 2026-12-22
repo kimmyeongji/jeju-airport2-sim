@@ -1664,7 +1664,7 @@ export class SimulationScene {
           z: pl.z,
           infoId: isHabitat ? `habitat:${pl.id === 'udo-coast' ? 'udo' : pl.id}` : undefined,
           badge: isHabitat ? '모식' : undefined,
-          prio: pl.id === 'hado' ? 0 : 2,
+          prio: pl.id === 'hado' || pl.id === 'ojo' ? 0 : 2,
         });
       }
       defs.push({

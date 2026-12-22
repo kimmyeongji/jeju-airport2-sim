@@ -11,7 +11,7 @@ interface Props {
 
 const GROUPS: { title: string; ids: string[] }[] = [
   { title: '공항', ids: ['jeju-airport', 'airport2'] },
-  { title: '주변 지형 · 철새 서식지', ids: ['seongsan', 'udo', 'hado', 'hallasan'] },
+  { title: '주변 지형 · 철새 서식지', ids: ['seongsan', 'udo', 'hado', 'ojo', 'hallasan'] },
   { title: '도시', ids: ['jeju-city', 'seogwipo'] },
 ];
 
@@ -45,7 +45,7 @@ export function IslandPanel({ selectedId, onSelect, onOpenMethod, onEnterDetail,
         </div>
         <p className="island-intro">
           실제 고도(SRTM 30m·0.01° 격자)로 만든 제주도 모형 위에 <b>제주국제공항</b>과 <b>제2공항 예정지</b>, 그리고 성산일출봉·우도·하도종달
-          철새도래지·한라산을 실제 좌표에 표시했습니다. 장소를 클릭하면 화면이 그곳으로 이동합니다.
+          철새도래지·오조리 철새도래지·한라산을 실제 좌표에 표시했습니다. 장소를 클릭하면 화면이 그곳으로 이동합니다.
         </p>
         {GROUPS.map((g) => (
           <div key={g.title} className="site-group">

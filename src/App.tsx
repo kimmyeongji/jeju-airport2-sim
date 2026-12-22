@@ -47,6 +47,7 @@ const ISLAND_FOCUS: Record<string, string> = {
   seongsan: 'east',
   udo: 'east',
   hado: 'east',
+  ojo: 'east',
   hallasan: 'hallasan',
   'jeju-city': 'jeju',
   seogwipo: 'hallasan',
