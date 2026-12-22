@@ -452,8 +452,8 @@ export class IslandScene {
       const ly = terrainY(x, z) + 0.05 + h + 0.55;
       this.labels.push({ id: site.id, siteId: site.id, el, x, y: ly, z, pw: 0, ph: 0 });
       const pick = new THREE.Mesh(pickGeo, pickMat);
-      pick.position.set(x, ly - 0.15, z);
-      pick.scale.set(isMajor ? 4.8 : 4.0, 2.1, 4.0);
+      pick.position.set(x, ly + 0.75, z);
+      pick.scale.set(isMajor ? 4.8 : 4.2, 2.9, 4.2);
       pick.userData.siteId = site.id;
       this.scene.add(pick);
       this.markersPick.push(pick);
@@ -586,15 +586,21 @@ export class IslandScene {
     const setTransform = (el: HTMLDivElement, tf: string) => {
       if (el.style.transform !== tf) el.style.transform = tf;
     };
+    const hide = (el: HTMLDivElement) => {
+      setOpacity(el, '0');
+      el.classList.remove('has-leader');
+    };
     const order = [...this.labels].sort((a, b) => {
       const rank = (l: IslandLabel) => (l.id === 'distance' || l.id === 'area' ? 0 : l.siteId === this.selected ? 1 : l.siteId === 'airport2' ? 2 : l.siteId === 'jeju-airport' ? 3 : 4);
       return rank(a) - rank(b);
     });
     const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    // 화면 가장자리 여백(모바일은 하단 액션 바 높이만큼 더 비운다)
+    const edgeBottom = w < 700 ? 66 : 8;
     for (const l of order) {
       v.set(l.x, l.y, l.z).project(this.camera);
       if (!(v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.06)) {
-        setOpacity(l.el, '0');
+        hide(l.el);
         continue;
       }
       const px = ((v.x + 1) / 2) * w;
@@ -603,29 +609,43 @@ export class IslandScene {
       const isArea = l.id === 'area';
       const lw = isArea ? 164 : isFixed ? 110 : l.siteId === 'airport2' || l.siteId === 'jeju-airport' ? 170 : 130;
       const lh = isArea ? 22 : isFixed ? 22 : 36;
-      // 라벨 전체(좌우 폭 포함)가 화면 안에 들어올 때만 표시한다(가장자리에서 반쪽만 잘리는 것 방지)
-      if (px - lw / 2 - 4 < 0 || px + lw / 2 + 4 > w) {
-        setOpacity(l.el, '0');
+      // 라벨은 항상 마커(기준점) 바로 위에 붙는다.
+      // 화면 밖으로 반쯤 걸치거나 마커가 화면 가장자리에 걸친 경우에는 억지로 끌어오지 않고 숨긴다
+      // (끌어오면 라벨이 마커에서 떨어져 '따로 노는' 것처럼 보이기 때문).
+      if (px - lw / 2 - 4 < 0 || px + lw / 2 + 4 > w || py - lh - 10 < 0 || py > h - edgeBottom) {
+        hide(l.el);
         continue;
       }
+      // 겹침 회피는 최대 1칸 위로만(기준점에서 40px 이내) — 그 이상 벌어지면 숨기고, 올라간 경우 지시선으로 마커와 연결한다.
+      const tries = isFixed ? 1 : 2;
       let off = 0;
-      // 고정 라벨(거리·분석 영역)은 겹쳐도 숨기지 않고, 장소 라벨만 겹치면 위로 올려 분리한다
-      const tries = isFixed ? 1 : 8;
+      let ok = false;
       for (let k = 0; k < tries; k++) {
         const cand = -k * (lh + 4);
         const r = { x0: px - lw / 2 - 3, y0: py + cand - lh - 3, x1: px + lw / 2 + 3, y1: py + cand + 3 };
         const hit = placed.some((p) => !(r.x1 < p.x0 || r.x0 > p.x1 || r.y1 < p.y0 || r.y0 > p.y1));
-        if (!hit || k === tries - 1) {
+        if (!hit) {
           off = cand;
           placed.push(r);
+          ok = true;
           break;
         }
       }
-      const minBottom = (w < 700 ? 72 : 80) + lh;
-      if (py + off < minBottom) off = minBottom - py;
+      if (!ok) {
+        hide(l.el);
+        continue;
+      }
       setOpacity(l.el, '');
       if (l.el.style.pointerEvents !== 'none') l.el.style.pointerEvents = 'none';
       setTransform(l.el, `translate(-50%, -100%) translate(${px.toFixed(1)}px, ${(py + off).toFixed(1)}px)`);
+      // 기준점보다 위로 올라간 라벨은 얇은 지시선으로 마커와 이어 준다
+      if (off < -6) {
+        l.el.classList.add('has-leader');
+        const lead = `${Math.round(-off)}px`;
+        if (l.el.style.getPropertyValue('--lead') !== lead) l.el.style.setProperty('--lead', lead);
+      } else if (l.el.classList.contains('has-leader')) {
+        l.el.classList.remove('has-leader');
+      }
     }
   }
 
