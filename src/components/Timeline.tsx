@@ -1,4 +1,6 @@
-import { MONTHS, isSummerMonth } from '../sim/engine';
+import { useEffect, useRef } from 'react';
+import { describeTime, fmtHour } from '../content/explain';
+import { MONTHS } from '../sim/engine';
 
 interface Props {
   monthIdx: number;
@@ -10,16 +12,26 @@ interface Props {
   monthRates: number[];
 }
 
-function fmtHour(h: number): string {
-  const hh = Math.floor(h) % 24;
-  const mm = Math.round((h - Math.floor(h)) * 60);
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-}
-
 export function Timeline({ monthIdx, hour, playing, onMonth, onHour, onPlay, monthRates }: Props) {
   const maxRate = Math.max(0.01, ...monthRates);
+  const ref = useRef<HTMLElement>(null);
+  // 타임라인 실제 높이를 CSS 변수(--tl-h)로 알려, 지도 안내 배지·라벨·패널이 겹치지 않게 한다
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const apply = () => document.documentElement.style.setProperty('--tl-h', `${el.offsetHeight}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty('--tl-h');
+    };
+  }, []);
+
+  const t = describeTime(monthIdx, hour);
   return (
-    <footer className="timeline">
+    <footer className="timeline" ref={ref}>
       <div className="tl-months" role="tablist" aria-label="월 선택">
         {MONTHS.map((m, i) => {
           const k = monthRates[i] / maxRate;
@@ -45,8 +57,8 @@ export function Timeline({ monthIdx, hour, playing, onMonth, onHour, onPlay, mon
           {playing ? '❚❚' : '▶'}
         </button>
         <div className="tl-hour">
-          <span className="tl-hour-icon" title={isSummerMonth(monthIdx) ? '하절기' : '동절기'}>
-            {hour >= 6 && hour < 18 ? '☀' : '☾'}
+          <span className="tl-hour-icon" title={t.title} aria-label={t.title}>
+            {t.icon}
           </span>
           <input
             className="slider slider-hour"
@@ -57,12 +69,19 @@ export function Timeline({ monthIdx, hour, playing, onMonth, onHour, onPlay, mon
             value={hour}
             onChange={(e) => onHour(Number(e.target.value))}
             aria-label="시각"
+            title={t.title}
           />
           <span className="tl-hour-value">{fmtHour(hour)}</span>
         </div>
         <div className="tl-caption">
           <b>{MONTHS[monthIdx]}</b> · {monthRates[monthIdx].toFixed(1)}건 / 만기 10,000회
         </div>
+      </div>
+      {/* 선택한 월(계절)과 시간대에 따라 달라지는 맥락 설명 */}
+      <div className="tl-context" title={t.title}>
+        <span className="tl-ctx-season">{t.icon} {t.season}</span>
+        <span className="tl-ctx-period">{t.period}</span>
+        <span className="tl-ctx-desc">{t.seasonNote} · {t.periodDesc}</span>
       </div>
 
       {/* 모바일 전용 컴팩트 컨트롤: 12개 막대 대신 ◀ ▶ 스테퍼로 달·시각을 바꾼다 */}
@@ -83,7 +102,9 @@ export function Timeline({ monthIdx, hour, playing, onMonth, onHour, onPlay, mon
           <button onClick={() => onHour((hour + 23) % 24)} aria-label="이전 시각">
             ◀
           </button>
-          <b>{fmtHour(hour)}</b>
+          <b title={t.title}>
+            {t.icon} {fmtHour(hour)}
+          </b>
           <button onClick={() => onHour((hour + 1) % 24)} aria-label="다음 시각">
             ▶
           </button>

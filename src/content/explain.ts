@@ -625,3 +625,45 @@ export const DATA_LIMITS: { heading: string; items: string[] }[] = [
     ],
   },
 ];
+
+// ─────────────────────────── 핵심 포인트 투어 (3~4단계) ───────────────────────────
+
+export interface TourStep {
+  /** 이 단계에서 적용할 화면 상태 */
+  mode: 'island' | 'detail';
+  topic?: 'birds' | 'flood';
+  view?: string;
+  islandFocus?: string;
+  title: string;
+  body: string;
+}
+
+export const TOUR_STEPS: TourStep[] = [
+  {
+    mode: 'island',
+    islandFocus: 'overview',
+    title: '① 제주 전도 — 두 공항과 주변 지형',
+    body: '실측 SRTM 지형 위에 제주국제공항(기존)과 제2공항 예정지가 직선 약 37km 떨어져 있습니다. 성산일출봉·우도·하도종달 철새도래지가 예정지 주변에 있다는 점을 먼저 확인하세요.',
+  },
+  {
+    mode: 'detail',
+    topic: 'birds',
+    view: 'birds',
+    title: '② 버드스트라이크 — 어디서 새가 몰리나',
+    body: '활주로에서 북쪽으로 뻗은 접근·출발 구간과 하도종달 철새도래지(모식)가 가깝습니다. 붉은 빛무리는 위험 열점, 퍼지는 원형 파형은 서식지 영향권(모식), 붉은 새는 활주로 주변 위험 조류입니다.',
+  },
+  {
+    mode: 'detail',
+    topic: 'flood',
+    view: 'flood',
+    title: '③ 숨골·침수 — 사라지면 물이 고인다',
+    body: '공항을 지으면 부지 안 숨골 10곳(모식)과 온평천이 사라진다고 가정합니다. 빗물이 저지대 3곳에 고인다는 그릇 모델을 보여줍니다. 왼쪽 설정에서 강우량과 매몰·유지 가정을 바꿔 보세요.',
+  },
+  {
+    mode: 'detail',
+    topic: 'birds',
+    view: 'overview',
+    title: '④ 직접 탐색하기',
+    body: '3D 지도를 드래그해 돌리고, 오름·서식지·공항 라벨을 눌러 상세 카드를 열어 보세요. 하단 타임라인으로 월·시각을 바꾸면 위험도·차트·한 줄 해설이 함께 갱신됩니다. 오른쪽 "해설 · 근거"에서 시나리오 비교·원리·용어집을 볼 수 있습니다.',
+  },
+];

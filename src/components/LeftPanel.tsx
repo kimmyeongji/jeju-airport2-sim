@@ -27,7 +27,9 @@ interface Props {
   sumgolResult: SumgolResult;
   /** 현재 분석 주제 — 주제에 맞는 레이어·설정만 보여준다 */
   topic: Topic;
-  /** 모바일 바텀 시트 닫기 (데스크톱에서는 숨김) */
+  /** 시나리오 카드의 ⓘ 버튼 → 상세 카드 열기 */
+  onSelectInfo: (infoId: string) => void;
+  /** 모바일 바텀 시트 닫기 / 데스크톱 패널 접기 */
   onClose?: () => void;
 }
 
@@ -68,11 +70,15 @@ export function LeftPanel({
   onRainfall,
   sumgolResult,
   topic,
+  onSelectInfo,
   onClose,
 }: Props) {
   const none = presets.none;
   const ols = presets.ols;
   const cutOreums = scenario.stats.filter((s) => s.status === 'cut').length;
+  // KDI 방식은 '검토 대상 10곳'을 모두 깎는 것이 아니라, 단순화 OLS를 넘는 오름만 절취한다(은월봉은 허용고도 아래 → 영향 없음).
+  const olsCut = ols.stats.filter((s) => s.status === 'cut').length;
+  const olsClearNames = ols.stats.filter((s) => s.status !== 'cut').map((s) => s.name);
   // 버드스트라이크 주제에서는 숨골 레이어를, 숨골·침수 주제에서는 조류 레이어를 숨긴다
   const visibleLayers = LAYER_META.filter((l) =>
     topic === 'flood' ? l.key !== 'heatmap' && l.key !== 'birds' && l.key !== 'hotspots' : l.key !== 'sumgol',
@@ -81,9 +87,10 @@ export function LeftPanel({
   return (
     <aside className="panel panel-left">
       <div className="sheet-head">
-        <b>설정</b>
+        <b>설정 · {topic === 'flood' ? '숨골·침수' : '버드스트라이크'}</b>
         <button className="sheet-close" onClick={onClose} aria-label="설정 닫기">
-          ✕ 닫기
+          <span className="sc-mobile">✕ 닫기</span>
+          <span className="sc-desktop">◀ 접기</span>
         </button>
       </div>
 
@@ -92,13 +99,36 @@ export function LeftPanel({
           <h2>절취 시나리오</h2>
           <span className="section-tag">오름 절취 범위</span>
         </div>
-        <button className={`scenario-card ${presetKey === 'none' ? 'active' : ''}`} onClick={() => onPreset('none')}>
+        <div
+          role="button"
+          tabIndex={0}
+          className={`scenario-card ${presetKey === 'none' ? 'active' : ''}`}
+          onClick={() => onPreset('none')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onPreset('none');
+            }
+          }}
+        >
           <div className="scenario-title">
             <span className="radio" />
             <strong>최소 절취</strong>
             <span className="mini-tag">오름 유지</span>
+            <button
+              type="button"
+              className="sc-info"
+              aria-label="최소 절취 시나리오 설명 보기"
+              title="이 시나리오 설명 보기"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectInfo('scenario:none');
+              }}
+            >
+              ⓘ
+            </button>
           </div>
-          <p>공항 사업부지만 54m로 정지하고 오름은 그대로 둔다. OLS를 넘는 오름은 &lsquo;미절취 장애물&rsquo;로 표시.</p>
+          <p>공항 사업부지만 54m로 정지하고 오름은 그대로 둔다. OLS를 넘는 오름은 &lsquo;미절취 장애물&rsquo;로 남는다.</p>
           <div className="scenario-stats">
             <span>
               총 절취 <b>{formatVolume(none.totalCutM3)}</b>
@@ -107,15 +137,48 @@ export function LeftPanel({
               잔존 장애물 <b className="amber">{none.obstacleCount}곳</b>
             </span>
           </div>
-        </button>
+        </div>
 
-        <button className={`scenario-card ${presetKey === 'ols' ? 'active' : ''}`} onClick={() => onPreset('ols')}>
+        <div
+          role="button"
+          tabIndex={0}
+          className={`scenario-card ${presetKey === 'ols' ? 'active' : ''}`}
+          onClick={() => onPreset('ols')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onPreset('ols');
+            }
+          }}
+        >
           <div className="scenario-title">
             <span className="radio" />
             <strong>KDI 방식</strong>
-            <span className="mini-tag">10곳 절취</span>
+            <span className="mini-tag">
+              검토 10곳 중 {olsCut}곳 절취
+            </span>
+            <button
+              type="button"
+              className="sc-info"
+              aria-label="KDI 방식 시나리오 설명 보기"
+              title="이 시나리오 설명 보기"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectInfo('scenario:ols');
+              }}
+            >
+              ⓘ
+            </button>
           </div>
-          <p>OLS를 넘는 10개 오름의 정상부를 허용고도(수평표면 99m·원추표면)까지 절취. 실측 DEM 높이와 보도된 절취량 40~100m를 나란히 비교.</p>
+          <p>
+            OLS를 넘는 <b>{olsCut}개 오름</b>의 정상부를 허용고도(수평표면 99m·원추표면)까지 절취한다.{' '}
+            {olsClearNames.length > 0 && (
+              <>
+                <b>{olsClearNames.join(', ')}</b>은(는) 단순화 OLS 허용고도보다 낮아 제외된다.{' '}
+              </>
+            )}
+            실측 DEM 높이와 보도된 절취량 40~100m를 나란히 비교.
+          </p>
           <div className="scenario-stats">
             <span>
               총 절취 <b>{formatVolume(ols.totalCutM3)}</b>
@@ -124,7 +187,7 @@ export function LeftPanel({
               오름 절취 <b className="rose">{formatVolume(ols.oreumCutM3)}</b>
             </span>
           </div>
-        </button>
+        </div>
 
         {presetKey === 'custom' && (
           <div className="custom-note">

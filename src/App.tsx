@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ExplainDrawer, type ScenarioCompareColumn } from './components/ExplainDrawer';
 import { FloodPanel } from './components/FloodPanel';
+import { InfoDrawer } from './components/InfoDrawer';
 import { IslandPanel } from './components/IslandPanel';
 import { LeftPanel } from './components/LeftPanel';
 import { MobileBar } from './components/MobileBar';
@@ -8,12 +10,14 @@ import { RightPanel, type ChartDatum } from './components/RightPanel';
 import { Timeline } from './components/Timeline';
 import { TopBar, detailViewsFor, type AppMode, type Topic } from './components/TopBar';
 import { MapHint, TopicBar } from './components/TopicBar';
+import { TourBubble } from './components/TourBubble';
+import { TOUR_STEPS, buildInfoCard, type InfoContext } from './content/explain';
 import { OREUMS, type PresetKey } from './data/site';
 import { IslandScene } from './scene/IslandScene';
 import { SimulationScene, type LayerState, type ViewPreset } from './scene/SimulationScene';
 import { getBirdFields, type BirdFields } from './sim/birds';
 import { ALL_OREUM_IDS, MONTHS, MONTHS_EN, createEngine, rateFor, runRisk } from './sim/engine';
-import { getScenario } from './sim/scenario';
+import { formatVolume, getScenario } from './sim/scenario';
 import { simulateSumgol, type HiddenDrainMode } from './sim/sumgol';
 
 const INITIAL_LAYERS: LayerState = {
@@ -30,6 +34,11 @@ const INITIAL_LAYERS: LayerState = {
 
 /** 분석 주제별 기본 시점 프리셋 */
 const TOPIC_VIEW: Record<Topic, ViewPreset> = { birds: 'birds', flood: 'flood' };
+const isDesktopLayout = () => typeof window !== 'undefined' && window.innerWidth > 1120;
+const NO_DAESUSAN_IDS = ALL_OREUM_IDS.filter((id) => id !== 'daesusan');
+function riskLevelLabel(v: number): string {
+  return v >= 10 ? '매우 높음' : v >= 6 ? '높음' : v >= 3 ? '주의' : '낮음';
+}
 
 /** 제주 전도 장소 id → 카메라 프리셋 & 상단 칩 id */
 const ISLAND_FOCUS: Record<string, string> = {
@@ -59,16 +68,23 @@ export default function App() {
   const [view, setView] = useState<ViewPreset>('overview');
   const [autoRotate, setAutoRotate] = useState(false);
   const [methodOpen, setMethodOpen] = useState(false);
-  const [leftOpen, setLeftOpen] = useState(false);
-  const [rightOpen, setRightOpen] = useState(false);
+  // 데스크톱은 좌우 패널이 기본 열림, 모바일·태블릿(≤1120px)은 바텀 시트/드로어가 기본 닫힘
+  const [leftOpen, setLeftOpen] = useState(isDesktopLayout);
+  const [rightOpen, setRightOpen] = useState(isDesktopLayout);
   const [hiddenDrainMode, setHiddenDrainMode] = useState<HiddenDrainMode>('buried');
   const [rainfallMm, setRainfallMm] = useState(100);
   // 상세 모드의 분석 주제 — 버드스트라이크와 숨골·침수는 서로 다른 모델이므로 한 번에 하나만 표시한다
   const [topic, setTopic] = useState<Topic>('birds');
   const [floodAnimKey, setFloodAnimKey] = useState(0);
-  // 모바일: 시점 선택 바텀 시트 / 데스크톱: 패널 숨기기(지도만 크게 보기)
+  // 모바일: 시점 선택 바텀 시트
   const [viewsOpen, setViewsOpen] = useState(false);
-  const [panelsHidden, setPanelsHidden] = useState(false);
+  // 2·3단계 해설: 상세 카드 id, 심층 해설 드로어, 핵심 포인트 투어, 지도 안내 배지, 범례 강조
+  const [infoId, setInfoId] = useState<string | null>(null);
+  const [explainOpen, setExplainOpen] = useState(false);
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  const [hintVisible, setHintVisible] = useState(true);
+  const [emphasize, setEmphasize] = useState<string | null>(null);
+  const [emphPinned, setEmphPinned] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const islandRef = useRef<HTMLDivElement>(null);
@@ -80,6 +96,8 @@ export default function App() {
   islandFocusRef.current = islandFocus;
   const topicRef = useRef(topic);
   topicRef.current = topic;
+  // 상세 씬이 새로 만들어질 때 적용할 시점(투어·진입 시 요청한 시점이 주제 기본 시점보다 우선)
+  const pendingViewRef = useRef<ViewPreset | null>(null);
 
   // ── 파생 상태 (실시간 재계산) ────────────────────────────────
   const scenario = useMemo(() => getScenario(engine.world, cutIds), [engine, cutIds]);
@@ -90,6 +108,7 @@ export default function App() {
     [engine, scenario, hiddenDrainMode, rainfallMm],
   );
   const presetKey: PresetKey | 'custom' = cutIds.length === 0 ? 'none' : cutIds.length === ALL_OREUM_IDS.length ? 'ols' : 'custom';
+  const isNoDaesusan = presetKey === 'custom' && cutIds.length === ALL_OREUM_IDS.length - 1 && !cutIds.includes('daesusan');
   // 주제에 맞지 않는 레이어는 씬에 넘기기 전에 강제로 끈다(겹침 방지)
   const effectiveLayers = useMemo<LayerState>(
     () => ({
@@ -112,8 +131,60 @@ export default function App() {
     [engine, fields, scenario, hour],
   );
   const monthRates = useMemo(() => chart.map((c) => c.current), [chart]);
+
+  // 상세 카드(2단계) — id와 현재 상태로 실시간 생성
+  const infoCtx = useMemo<InfoContext>(
+    () => ({
+      scenario,
+      presetKey,
+      isNoDaesusan,
+      risk,
+      monthIdx,
+      hour,
+      sumgol: sumgolResult,
+      hiddenDrainMode,
+      rainfallMm,
+      presets: { none: engine.presets.none.scenario, ols: engine.presets.ols.scenario },
+      monthVals: monthRates,
+    }),
+    [scenario, presetKey, isNoDaesusan, risk, monthIdx, hour, sumgolResult, hiddenDrainMode, rainfallMm, engine, monthRates],
+  );
+  const infoCard = useMemo(() => buildInfoCard(infoId, infoCtx), [infoId, infoCtx]);
+
+  // 시나리오 비교 표(3단계 해설 드로어) — 모든 칸을 같은 조건(현재 시각·강우·가정)에서 실시간 계산
+  const compareColumns = useMemo<ScenarioCompareColumn[]>(() => {
+    const fieldsNoD = getBirdFields(NO_DAESUSAN_IDS);
+    const scenNoD = getScenario(engine.world, NO_DAESUSAN_IDS);
+    const cols = [
+      { key: 'none', name: '최소 절취', tag: '오름 유지', scen: engine.presets.none.scenario, flds: engine.presets.none.fields },
+      { key: 'ols', name: 'KDI 방식', tag: `검토 10곳 중 ${engine.presets.ols.scenario.cutCount}곳 절취`, scen: engine.presets.ols.scenario, flds: engine.presets.ols.fields },
+      { key: 'nodaesusan', name: '대수산봉만 제외', tag: '9곳 절취', scen: scenNoD, flds: fieldsNoD },
+      { key: 'custom', name: '사용자 선택', tag: `${cutIds.length}곳 절취`, scen: scenario, flds: fields },
+    ];
+    const currentKey = presetKey === 'none' ? 'none' : presetKey === 'ols' ? 'ols' : isNoDaesusan ? 'nodaesusan' : 'custom';
+    return cols.map((c) => {
+      const cutN = c.scen.stats.filter((s) => s.status === 'cut').length;
+      const birdRate = rateFor(engine, c.flds, c.scen, monthIdx, hour);
+      const fl = simulateSumgol(engine.world, c.scen, hiddenDrainMode, rainfallMm);
+      return {
+        key: c.key,
+        name: c.name,
+        tag: c.key === 'custom' && !isNoDaesusan ? '현재 선택' : c.tag,
+        current: c.key === currentKey,
+        rows: [
+          { label: '절취 오름', value: c.key === 'none' ? '0곳' : `${cutN}곳 (검토 10곳 중)` },
+          { label: '총 절취량', value: formatVolume(c.scen.totalCutM3) },
+          { label: '성토량(부지)', value: formatVolume(c.scen.totalFillM3) },
+          { label: '잔존 OLS 저촉', value: c.scen.obstacleCount ? `${c.scen.obstacleCount}곳 (최대 +${Math.round(c.scen.maxRemainingObstacleM)}m)` : '0곳' },
+          { label: `버드스트라이크 (${MONTHS[monthIdx]} ${String(Math.floor(hour)).padStart(2, '0')}시)`, value: `${birdRate.toFixed(1)}건 / 만기 1만` },
+          { label: `숨골 침수 (${rainfallMm}mm · ${hiddenDrainMode === 'buried' ? '매몰' : '유지'})`, value: fl.floodedAreaKm2 > 0.005 ? `${fl.floodedAreaKm2.toFixed(2)}㎢ · 최대 ${fl.maxDepthM.toFixed(1)}m` : '침수 없음' },
+        ],
+      };
+    });
+  }, [engine, scenario, fields, cutIds, presetKey, isNoDaesusan, monthIdx, hour, hiddenDrainMode, rainfallMm]);
+
   if (import.meta.env.DEV) {
-    (window as unknown as { __sim?: unknown }).__sim = { engine, scenario, risk, fields, chart, presetKey, sumgolResult, mode, topic };
+    (window as unknown as { __sim?: unknown }).__sim = { engine, scenario, risk, fields, chart, presetKey, sumgolResult, mode, topic, infoCard, compareColumns };
   }
 
   // ── 상세 씬: 상세 모드일 때만 생성 ────────────────────────────
@@ -124,12 +195,16 @@ export default function App() {
     const scene = new SimulationScene(el, engine.world, {
       onSelectOreum: (id) => {
         setSelectedId(id);
-        if (id) sceneRef.current?.focusOreum(id);
       },
       onHoverOreum: () => {},
+      onSelectInfo: (iid) => setInfoId(iid),
+      // 지도를 처음 드래그·줌하면 안내 배지를 자동으로 숨긴다
+      onUserInteract: () => setHintVisible((v) => (v ? false : v)),
     });
     sceneRef.current = scene;
-    scene.setView(TOPIC_VIEW[topicRef.current]);
+    const initialView = pendingViewRef.current ?? TOPIC_VIEW[topicRef.current];
+    pendingViewRef.current = null;
+    scene.setView(initialView);
     return () => {
       scene.dispose();
       sceneRef.current = null;
@@ -173,8 +248,9 @@ export default function App() {
       selectedOreum: selectedId,
       hiddenDrain: sumgolResult,
       floodAnimKey,
+      emphasize,
     });
-  }, [mode, scenario, fields, risk, monthIdx, hour, exag, effectiveLayers, selectedId, sumgolResult, floodAnimKey]);
+  }, [mode, scenario, fields, risk, monthIdx, hour, exag, effectiveLayers, selectedId, sumgolResult, floodAnimKey, emphasize]);
 
   useEffect(() => {
     sceneRef.current?.setAutoRotate(autoRotate);
@@ -191,13 +267,22 @@ export default function App() {
   }, [playing]);
 
   // ── 핸들러 ───────────────────────────────────────────────────
+  /** 모바일·태블릿에서만 시트/드로어를 닫는다(데스크톱은 패널 열림 상태를 유지) */
+  const closeSheetsForSmall = useCallback(() => {
+    if (!isDesktopLayout()) {
+      setLeftOpen(false);
+      setRightOpen(false);
+    }
+  }, []);
+
   const handleView = useCallback((v: ViewPreset) => {
     setView(v);
     setViewsOpen(false);
+    setTourStep(null);
     sceneRef.current?.setView(v);
   }, []);
 
-  // 모바일 바텀 시트: 한 번에 하나만 열린다
+  // 패널 토글(데스크톱: 접기/펼치기, 모바일: 바텀 시트 한 번에 하나)
   const handleToggleLeft = useCallback(() => {
     setViewsOpen(false);
     setLeftOpen((v) => !v);
@@ -218,18 +303,27 @@ export default function App() {
 
   const handleMode = useCallback((m: AppMode) => {
     setMode(m);
-    setLeftOpen(false);
-    setRightOpen(false);
+    closeSheetsForSmall();
     setViewsOpen(false);
+    setTourStep(null);
+    setInfoId(null);
+    setEmphasize(null);
+    setEmphPinned(null);
+    pendingViewRef.current = TOPIC_VIEW[topicRef.current];
     if (m === 'detail') setView(TOPIC_VIEW[topicRef.current]);
-  }, []);
+  }, [closeSheetsForSmall]);
 
   /** 분석 주제 전환: 한 주제의 시각화·패널만 보이게 하고, 주제에 맞는 시점으로 이동 */
   const handleTopic = useCallback((t: Topic) => {
     setTopic(t);
     setView(TOPIC_VIEW[t]);
-    setRightOpen(false);
     setViewsOpen(false);
+    setTourStep(null);
+    setInfoId(null);
+    setEmphasize(null);
+    setEmphPinned(null);
+    setHintVisible(true);
+    pendingViewRef.current = TOPIC_VIEW[t];
     sceneRef.current?.setView(TOPIC_VIEW[t]);
     if (t === 'flood') setFloodAnimKey((k) => k + 1);
     if (t === 'birds') {
@@ -244,6 +338,71 @@ export default function App() {
     setFloodAnimKey((k) => k + 1);
   }, []);
 
+  // ── 2단계 상세 카드 / 3단계 해설 / 투어 / 범례 강조 ────────────
+  const handleSelectInfo = useCallback((iid: string) => setInfoId(iid), []);
+  const handleInfoAction = useCallback((action: { kind: 'focusOreum' | 'view'; target: string }) => {
+    if (action.kind === 'focusOreum') {
+      sceneRef.current?.focusOreum(action.target);
+    } else {
+      handleView(action.target as ViewPreset);
+    }
+  }, [handleView]);
+  const handleOpenExplain = useCallback(() => {
+    setInfoId(null);
+    setExplainOpen(true);
+  }, []);
+  const handleOpenMethodDoc = useCallback(() => {
+    setExplainOpen(false);
+    setMethodOpen(true);
+  }, []);
+
+  const handleLegendHover = useCallback((key: string | null) => {
+    setEmphasize((prev) => {
+      // 고정(pin)된 기호가 있으면 호버로는 바꾸지 않는다
+      if (emphPinned) return emphPinned;
+      return key;
+    });
+  }, [emphPinned]);
+  const handleLegendClick = useCallback((key: string) => {
+    setEmphPinned((prev) => {
+      const next = prev === key ? null : key;
+      setEmphasize(next);
+      return next;
+    });
+  }, []);
+
+  const applyTourStep = useCallback((i: number) => {
+    const step = TOUR_STEPS[i];
+    if (!step) return;
+    setTourStep(i);
+    setExplainOpen(false);
+    setInfoId(null);
+    setViewsOpen(false);
+    setEmphasize(null);
+    setEmphPinned(null);
+    setHintVisible(false);
+    setLeftOpen(false);
+    setRightOpen(false);
+    if (step.mode === 'island') {
+      setMode('island');
+      const f = step.islandFocus ?? 'overview';
+      setIslandFocus(f);
+      islandFocusRef.current = f;
+      islandSceneRef.current?.focus(f);
+    } else {
+      const tp = step.topic ?? 'birds';
+      const v = (step.view ?? TOPIC_VIEW[tp]) as ViewPreset;
+      setMode('detail');
+      setTopic(tp);
+      topicRef.current = tp;
+      setView(v);
+      pendingViewRef.current = v;
+      if (tp === 'flood') setFloodAnimKey((k) => k + 1);
+      sceneRef.current?.setView(v);
+    }
+  }, []);
+  const startTour = useCallback(() => applyTourStep(0), [applyTourStep]);
+
   // ── 키보드 단축키: 1 제주 전도 / 2 제2공항 상세 / B 버드스트라이크 / F 숨골·침수 / Esc 닫기 ──────
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -256,22 +415,25 @@ export default function App() {
       else if (e.key === 'f' || e.key === 'F') handleTopic('flood');
       else if (e.key === 'Escape') {
         setMethodOpen(false);
-        setLeftOpen(false);
-        setRightOpen(false);
+        setExplainOpen(false);
+        setInfoId(null);
+        setTourStep(null);
         setViewsOpen(false);
+        closeSheetsForSmall();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleMode, handleTopic]);
+  }, [handleMode, handleTopic, closeSheetsForSmall]);
 
   const handleEnterDetail = useCallback(() => {
     setMode('detail');
-    setLeftOpen(false);
-    setRightOpen(false);
+    closeSheetsForSmall();
     setViewsOpen(false);
+    setTourStep(null);
+    pendingViewRef.current = TOPIC_VIEW[topicRef.current];
     setView(TOPIC_VIEW[topicRef.current]);
-  }, []);
+  }, [closeSheetsForSmall]);
 
   const handleIslandSelect = useCallback((id: string) => {
     setSelectedSite(id);
@@ -358,7 +520,9 @@ export default function App() {
   }, []);
 
   return (
-    <div className={`app ${panelsHidden && mode === 'detail' ? 'panels-hidden' : ''}`}>
+    <div
+      className={`app ${leftOpen ? '' : 'left-collapsed'} ${rightOpen ? '' : 'right-collapsed'}`}
+    >
       {mode === 'island' ? <div className="canvas-wrap" ref={islandRef} /> : <div className="canvas-wrap" ref={containerRef} />}
 
       <TopBar
@@ -369,13 +533,11 @@ export default function App() {
         onView={handleView}
         autoRotate={autoRotate}
         onAutoRotate={() => setAutoRotate((v) => !v)}
-        onOpenMethod={() => setMethodOpen(true)}
+        onOpenMethod={handleOpenExplain}
         leftOpen={leftOpen}
         rightOpen={rightOpen}
         onToggleLeft={handleToggleLeft}
         onToggleRight={handleToggleRight}
-        panelsHidden={panelsHidden}
-        onTogglePanels={() => setPanelsHidden((v) => !v)}
         islandFocus={islandFocus}
         onIslandFocus={handleIslandFocus}
       />
@@ -383,8 +545,32 @@ export default function App() {
       {mode === 'detail' && (
         <>
           <TopicBar topic={topic} onTopic={handleTopic} />
-          <MapHint topic={topic} />
+          {hintVisible && <MapHint topic={topic} />}
+          {!hintVisible && (
+            <button className="hint-help" onClick={() => setHintVisible(true)} aria-label="지도 기호 안내 다시 보기" title="지도 기호 안내 다시 보기">
+              ?
+            </button>
+          )}
         </>
+      )}
+
+      {/* 데스크톱 전용: 접힌 패널을 다시 여는 가장자리 탭(오른쪽 탭은 핵심 KPI 배지 겸용) */}
+      {!leftOpen && (
+        <button className="panel-tab tab-left" onClick={() => setLeftOpen(true)} title="왼쪽 패널 펼치기">
+          ▸ {mode === 'island' ? '장소 안내' : topic === 'flood' ? '설정 · 숨골' : '설정 · 시나리오'}
+        </button>
+      )}
+      {mode === 'detail' && !rightOpen && (
+        <button className="panel-tab tab-right" onClick={() => setRightOpen(true)} title="오른쪽 분석 패널 펼치기">
+          <span className="tab-kpi">
+            {topic === 'birds'
+              ? `${risk.expectedPer10k.toFixed(1)}건 · ${riskLevelLabel(risk.expectedPer10k)}`
+              : sumgolResult.floodedAreaKm2 > 0.005
+                ? `${sumgolResult.floodedAreaKm2.toFixed(2)}㎢ 침수`
+                : '침수 없음'}
+          </span>
+          ◂ 분석
+        </button>
       )}
 
       {mode === 'island' ? (
@@ -392,7 +578,7 @@ export default function App() {
           <IslandPanel
             selectedId={selectedSite}
             onSelect={handleIslandSelect}
-            onOpenMethod={() => setMethodOpen(true)}
+            onOpenMethod={handleOpenExplain}
             onEnterDetail={handleEnterDetail}
             onClose={() => setLeftOpen(false)}
           />
@@ -411,16 +597,17 @@ export default function App() {
               presets={{ none: engine.presets.none.scenario, ols: engine.presets.ols.scenario }}
               cutCount={cutIds.length}
               totalOreums={ALL_OREUM_IDS.length}
-              isNoDaesusan={presetKey === 'custom' && cutIds.length === ALL_OREUM_IDS.length - 1 && !cutIds.includes('daesusan')}
+              isNoDaesusan={isNoDaesusan}
               onPresetNoDaesusan={handleNoDaesusan}
               onExportCsv={handleExportCsv}
-              onOpenMethod={() => setMethodOpen(true)}
+              onOpenMethod={handleOpenExplain}
               hiddenDrainMode={hiddenDrainMode}
               onHiddenDrainMode={setHiddenDrainMode}
               rainfallMm={rainfallMm}
               onRainfall={setRainfallMm}
               sumgolResult={sumgolResult}
               topic={topic}
+              onSelectInfo={handleSelectInfo}
               onClose={() => setLeftOpen(false)}
             />
           </div>
@@ -431,6 +618,7 @@ export default function App() {
                 risk={risk}
                 scenario={scenario}
                 presetKey={presetKey}
+                isNoDaesusan={isNoDaesusan}
                 monthIdx={monthIdx}
                 hour={hour}
                 cutIds={cutIds}
@@ -438,9 +626,12 @@ export default function App() {
                 onPreset={handlePreset}
                 selectedId={selectedId}
                 onSelect={handleSelect}
-                onFocus={handleFocus}
                 chart={chart}
                 onMonth={handleMonth}
+                onSelectInfo={handleSelectInfo}
+                emphasize={emphasize}
+                onLegendHover={handleLegendHover}
+                onLegendClick={handleLegendClick}
                 onClose={() => setRightOpen(false)}
               />
             ) : (
@@ -448,8 +639,16 @@ export default function App() {
                 mode={hiddenDrainMode}
                 rainfallMm={rainfallMm}
                 result={sumgolResult}
+                presetKey={presetKey}
+                isNoDaesusan={isNoDaesusan}
+                monthIdx={monthIdx}
+                hour={hour}
                 onReplay={handleReplayFlood}
-                onOpenMethod={() => setMethodOpen(true)}
+                onOpenMethod={handleOpenExplain}
+                onSelectInfo={handleSelectInfo}
+                emphasize={emphasize}
+                onLegendHover={handleLegendHover}
+                onLegendClick={handleLegendClick}
                 onClose={() => setRightOpen(false)}
               />
             )}
@@ -504,15 +703,35 @@ export default function App() {
                 className="mview-chip"
                 onClick={() => {
                   setViewsOpen(false);
-                  setMethodOpen(true);
+                  handleOpenExplain();
                 }}
               >
-                방법론 · 출처
+                해설 · 근거 · 투어
               </button>
             </div>
           </div>
         </>
       )}
+
+      {tourStep !== null && tourStep < TOUR_STEPS.length && (
+        <TourBubble
+          step={tourStep}
+          onPrev={() => applyTourStep(Math.max(0, tourStep - 1))}
+          onNext={() => applyTourStep(tourStep + 1)}
+          onClose={() => setTourStep(null)}
+        />
+      )}
+
+      <InfoDrawer info={infoCard} onClose={() => setInfoId(null)} onAction={handleInfoAction} />
+
+      <ExplainDrawer
+        open={explainOpen}
+        topic={topic}
+        columns={compareColumns}
+        onClose={() => setExplainOpen(false)}
+        onStartTour={startTour}
+        onOpenMethod={handleOpenMethodDoc}
+      />
 
       {methodOpen && <MethodModal onClose={() => setMethodOpen(false)} />}
     </div>

@@ -10,7 +10,7 @@ export const VIEW_BUTTONS_BIRDS: ViewButton[] = [
   { id: 'overview', label: '예정지 전체' },
   { id: 'runway', label: '활주로' },
   { id: 'east', label: '동부 해안' },
-  { id: 'island', label: '제주 전도' },
+  { id: 'island', label: '광역 조망' },
   { id: 'top', label: '수직' },
 ];
 
@@ -19,7 +19,7 @@ export const VIEW_BUTTONS_FLOOD: ViewButton[] = [
   { id: 'overview', label: '예정지 전체' },
   { id: 'east', label: '동부 해안' },
   { id: 'runway', label: '활주로' },
-  { id: 'island', label: '제주 전도' },
+  { id: 'island', label: '광역 조망' },
   { id: 'top', label: '수직' },
 ];
 
@@ -29,7 +29,7 @@ export function detailViewsFor(topic: Topic): ViewButton[] {
 }
 
 const ISLAND_BUTTONS: { id: string; label: string }[] = [
-  { id: 'overview', label: '제주 전도' },
+  { id: 'overview', label: '전체' },
   { id: 'jeju', label: '제주공항' },
   { id: 'airport2', label: '제2공항 예정지' },
   { id: 'hallasan', label: '한라산' },
@@ -54,9 +54,6 @@ interface Props {
   rightOpen: boolean;
   onToggleLeft: () => void;
   onToggleRight: () => void;
-  /** 데스크톱: 좌우 패널 숨기기(지도만 크게 보기) */
-  panelsHidden: boolean;
-  onTogglePanels: () => void;
   islandFocus: string;
   onIslandFocus: (id: string) => void;
 }
@@ -74,8 +71,6 @@ export function TopBar({
   rightOpen,
   onToggleLeft,
   onToggleRight,
-  panelsHidden,
-  onTogglePanels,
   islandFocus,
   onIslandFocus,
 }: Props) {
@@ -133,17 +128,14 @@ export function TopBar({
             <button className={`chip ${autoRotate ? 'active' : ''}`} onClick={onAutoRotate} title="카메라 자동 회전">
               자동 회전
             </button>
-            <button
-              className={`chip chip-panels ${panelsHidden ? 'active' : ''}`}
-              onClick={onTogglePanels}
-              title={panelsHidden ? '좌우 패널 다시 보기' : '좌우 패널을 숨기고 지도만 크게 보기'}
-            >
-              {panelsHidden ? '패널 보기' : '패널 숨기기'}
-            </button>
           </>
         )}
-        <button className="chip chip-info chip-method" onClick={onOpenMethod}>
-          방법론 · 출처
+        <button
+          className="chip chip-info chip-method"
+          onClick={onOpenMethod}
+          title="읽기 가이드 · 시나리오 비교 · 원리 해설 · 데이터 한계 · 용어집 · 핵심 포인트 투어"
+        >
+          해설 · 근거
         </button>
       </nav>
 

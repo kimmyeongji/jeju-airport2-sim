@@ -151,6 +151,8 @@ export interface SceneState {
   hiddenDrain: SumgolResult;
   /** 침수 상승 애니메이션을 처음부터 다시 재생하기 위한 키(값이 바뀌면 재시작) */
   floodAnimKey: number;
+  /** 범례 호버 시 해당 레이어만 강조 (birds: heat|hazards|birds|hotspots, flood: water|ripple|buried|keep|stream) */
+  emphasize?: string | null;
 }
 
 export type ViewPreset = 'island' | 'overview' | 'birds' | 'runway' | 'east' | 'flood' | 'oreums' | 'top' | 'north' | 'south';
@@ -158,6 +160,10 @@ export type ViewPreset = 'island' | 'overview' | 'birds' | 'runway' | 'east' | '
 interface SceneCallbacks {
   onSelectOreum: (id: string | null) => void;
   onHoverOreum: (id: string | null) => void;
+  /** 라벨 클릭 → 해설 상세 카드(오름·서식지·공항·침수구역) */
+  onSelectInfo?: (infoId: string) => void;
+  /** 사용자가 처음으로 지도를 드래그·줌했을 때(안내 배지 자동 숨김용) */
+  onUserInteract?: () => void;
 }
 
 interface LabelDef {
@@ -169,6 +175,12 @@ interface LabelDef {
   y: number;
   z: number;
   oreumId?: string;
+  /** 클릭 시 상세 카드 id (없고 oreumId가 있으면 `oreum:<id>`) */
+  infoId?: string;
+  /** 점선 배지 — 라벨 제목에 '(모식)'을 반복하지 않고 배지로 구분 */
+  badge?: string;
+  /** LOD 우선순위: 0=핵심(항상), 1=오름 등 중간, 2=확대 시에만 표시 */
+  prio: 0 | 1 | 2;
 }
 
 interface Agent {
@@ -193,7 +205,7 @@ const VIEWS: Record<ViewPreset, { pos: [number, number, number]; target: [number
   },
   overview: { pos: [21.0, 16.2, 25.2], target: [0.6, 0.0, -0.8] },
   // 버드스트라이크 조망: 활주로·북측 접근 구간·하도종달 철새도래지·동부 해안이 한 화면에
-  birds: { pos: [-8.4, 11.0, 9.2], target: [1.5, 0.35, -4.0] },
+  birds: { pos: [-9.9, 12.6, 11.0], target: [1.2, 0.35, -4.2] },
   runway: { pos: [2.9, 1.5, 3.5], target: [-0.05, 0.16, 0.15] },
   east: { pos: [-1.6, 4.4, -1.4], target: [4.7, 0.12, -8.0] },
   flood: { pos: [4.2, 2.7, 5.6], target: [0.65, 0.05, 1.1] },
@@ -223,6 +235,7 @@ export class SimulationScene {
   private labelLayer: HTMLDivElement;
   private labelEls = new Map<string, HTMLDivElement>();
   private labels: LabelDef[] = [];
+  private hoverLabelId: string | null = null;
 
   private terrain!: THREE.Mesh;
   private terrainPos!: Float32Array;
@@ -242,6 +255,10 @@ export class SimulationScene {
   private pathGroup = new THREE.Group();
   private sumgolGroup = new THREE.Group();
   private hazardGroup = new THREE.Group();
+  private sumgolMarkers = new THREE.Group();
+  private sumgolStream: THREE.Line | null = null;
+  /** 범례 호버 강조 상태(applyEmphasis에서 갱신) */
+  private empKey: string | null = null;
   private hazardRings: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number; base: number }[] = [];
   private heatPoints: THREE.Points | null = null;
   private floodSurfaces: {
@@ -337,6 +354,11 @@ export class SimulationScene {
     this.controls.maxPolarAngle = 1.46;
     this.controls.autoRotateSpeed = 0.55;
     this.controls.update();
+    // 사용자가 직접 드래그·휠 줌을 시작하면 안내 배지를 자동으로 숨기도록 알린다
+    this.controls.addEventListener('start', () => {
+      if (this.camAnim) this.camAnim = null; // 사용자 조작이 카메라 애니메이션보다 우선
+      this.cb.onUserInteract?.();
+    });
 
     this.labelLayer = document.createElement('div');
     this.labelLayer.className = 'label-layer';
@@ -1370,6 +1392,9 @@ export class SimulationScene {
     clearGroupDispose(this.sumgolGroup);
     this.floodSurfaces = [];
     this.sumgolPulses = [];
+    this.sumgolMarkers = new THREE.Group();
+    this.sumgolStream = null;
+    this.sumgolGroup.add(this.sumgolMarkers);
     const active = state.layers.sumgol;
     const hd = state.hiddenDrain;
     const anyFlood = hd.mode === 'buried' && hd.zones.some((z) => z.levelM != null && z.maxDepthM > 0.025);
@@ -1391,14 +1416,14 @@ export class SimulationScene {
       const ring = new THREE.Mesh(SUMGOL_RING_GEO, ringMat);
       ring.rotation.x = Math.PI / 2;
       ring.position.set(p.x, y, p.z);
-      this.sumgolGroup.add(ring);
+      this.sumgolMarkers.add(ring);
       if (buried) this.sumgolPulses.push({ mesh: ring, mat: ringMat, phase: (p.x * 3.1 + p.z * 1.7) % 6.28 });
       const core = new THREE.Mesh(
         SUMGOL_CORE_GEO,
         new THREE.MeshBasicMaterial({ color: buried ? '#7f1d1d' : '#0e7490', side: THREE.DoubleSide }),
       );
       core.position.set(p.x, y + 0.004, p.z);
-      this.sumgolGroup.add(core);
+      this.sumgolMarkers.add(core);
     }
 
     // 온평천(모식): 보존 시 파란 실선, 매몰 시 흐릿한 회색선
@@ -1408,6 +1433,7 @@ export class SimulationScene {
       new THREE.LineBasicMaterial({ color: hd.streamLost ? '#94a3b8' : '#38bdf8', transparent: true, opacity: hd.streamLost ? 0.28 : 0.9 }),
     );
     this.sumgolGroup.add(streamLine);
+    this.sumgolStream = streamLine;
 
     // 침수 수면: 구역마다 물결 텍스처 원판 + 퍼져 나가는 물결 고리.
     // 수위는 아래→목표 수위로 차오르며(그릇 모델), 지형이 높은 곳은 물이 덮이지 않는다.
@@ -1472,6 +1498,7 @@ export class SimulationScene {
     const show = state.layers.labels;
 
     if (show) {
+      // 오름 라벨 — 현재 시나리오에서 잘리거나 장애물로 남는 오름이 우선순위를 가진다
       state.scenario.stats.forEach((st) => {
         const o = OREUMS.find((x) => x.id === st.id)!;
         let sub = '';
@@ -1491,6 +1518,8 @@ export class SimulationScene {
           y: st.finalPeakM * 0.001 * exag + 0.12,
           z: o.z,
           oreumId: o.id,
+          infoId: `oreum:${o.id}`,
+          prio: 1,
         });
       });
       for (const lm of LANDMARKS) {
@@ -1498,21 +1527,28 @@ export class SimulationScene {
           id: `lm-${lm.id}`,
           kind: 'landmark',
           title: lm.name,
+          sub: lm.id === 'seongsan' ? '해발 약 182m · 세계자연유산' : lm.id === 'udo' ? '해발 약 86m · 성산 동쪽 섬' : undefined,
           x: lm.x,
           y: lm.heightM * 0.001 * exag + 0.1,
           z: lm.z,
+          infoId: `landmark:${lm.id}`,
+          prio: 0,
         });
       }
       for (const pl of PLACES) {
         const g = sampleHeight(state.scenario.finalH, pl.x, pl.z);
+        const isHabitat = pl.kind === 'habitat';
         defs.push({
           id: `place-${pl.id}`,
-          kind: pl.kind === 'habitat' ? 'habitat' : 'landmark',
+          kind: isHabitat ? 'habitat' : 'landmark',
           title: pl.name,
           sub: pl.sub,
           x: pl.x,
-          y: Math.max(g, 2) * 0.001 * exag + (pl.kind === 'habitat' ? 0.16 : 0.05),
+          y: Math.max(g, 2) * 0.001 * exag + (isHabitat ? 0.16 : 0.05),
           z: pl.z,
+          infoId: isHabitat ? `habitat:${pl.id === 'udo-coast' ? 'udo' : pl.id}` : undefined,
+          badge: isHabitat ? '모식' : undefined,
+          prio: pl.id === 'hado' ? 0 : 2,
         });
       }
       defs.push({
@@ -1523,9 +1559,11 @@ export class SimulationScene {
         x: 0.05,
         y: 54 * 0.001 * exag + 0.3,
         z: 0.15,
+        infoId: 'airport2',
+        prio: 0,
       });
 
-      // 제주 전도 시점(카메라가 멀 때)에만 보이는 전도 라벨 — 상세 라벨과 자동으로 교체된다
+      // 제주 전도(광역) 시점에서만 보이는 전도 라벨 — 상세 라벨과 자동으로 교체된다
       for (const site of JEJU_ISLAND.sites) {
         const p = toXZ(site.lat, site.lon);
         const isMajor = site.id === 'jeju-airport' || site.id === 'airport2';
@@ -1540,6 +1578,7 @@ export class SimulationScene {
           x: p.x,
           y: g * 0.001 * exag + lift + 0.55,
           z: p.z,
+          prio: 0,
         });
       }
       {
@@ -1553,8 +1592,8 @@ export class SimulationScene {
           x: (a.x + b.x) / 2 - 0.6,
           y: ISLAND_MID_LIFT,
           z: (a.z + b.z) / 2 - 0.8,
+          prio: 0,
         });
-        // 상세 분석 영역(24km×24km) 안내 — 전도 시점에서만 표시
         defs.push({
           id: 'isl-area',
           kind: 'island-area',
@@ -1562,6 +1601,7 @@ export class SimulationScene {
           x: EXTENT - 1.0,
           y: Math.max(0, jejuElevAt(EXTENT, EXTENT)) * 0.001 * exag + 0.8,
           z: EXTENT + 1.2,
+          prio: 2,
         });
       }
     }
@@ -1574,6 +1614,7 @@ export class SimulationScene {
         x: 2.83,
         y: 99 * 0.001 * exag + 0.03,
         z: -2.83,
+        prio: 2,
       });
     }
 
@@ -1586,6 +1627,7 @@ export class SimulationScene {
         x: n.x - 0.35,
         y: n.altM * 0.001 * exag + 0.12,
         z: n.z,
+        prio: 2,
       });
       const s = corridorXYZ('arr01', 3.4);
       defs.push({
@@ -1595,6 +1637,7 @@ export class SimulationScene {
         x: s.x - 0.35,
         y: s.altM * 0.001 * exag + 0.12,
         z: s.z,
+        prio: 2,
       });
     }
 
@@ -1604,12 +1647,15 @@ export class SimulationScene {
           if (!h.label) continue;
           const g = sampleHeight(state.scenario.finalH, h.x, h.z);
           defs.push({
-            id: `hot-${sp.id}-${h.x}-${h.z}`,
+            id: `hot-${h.label}`,
             kind: 'hotspot',
             title: h.label,
             x: h.x,
             y: Math.max(g, 4) * 0.001 * exag + 0.14,
             z: h.z,
+            infoId: h.infoId,
+            badge: '모식',
+            prio: 2,
           });
         }
       }
@@ -1629,6 +1675,8 @@ export class SimulationScene {
           x: p.x,
           y: Math.max(g, 1) * 0.001 * exag + 0.2,
           z: p.z,
+          badge: '모식',
+          prio: 2,
         });
       }
       for (const zn of hd.zones) {
@@ -1641,12 +1689,15 @@ export class SimulationScene {
           x: zn.x,
           y: zn.levelM * 0.001 * exag + 0.22,
           z: zn.z,
+          infoId: `zone:${zn.id}`,
+          badge: '모식',
+          prio: 0,
         });
       }
     }
 
     this.labels = defs;
-    // DOM 재구성
+    // DOM 재구성(문구·클래스가 바뀐 것만 갱신)
     const keep = new Set(defs.map((d) => d.id));
     for (const [id, el] of this.labelEls) {
       if (!keep.has(id)) {
@@ -1656,31 +1707,50 @@ export class SimulationScene {
     }
     for (const d of defs) {
       let el = this.labelEls.get(d.id);
+      const clickableId = d.oreumId ? `oreum:${d.oreumId}` : d.infoId;
+      const isClickable = !d.kind.startsWith('island-') && !!clickableId;
       if (!el) {
         el = document.createElement('div');
         el.dataset.id = d.id;
-        if (d.oreumId) {
+        if (isClickable) {
           el.style.pointerEvents = 'auto';
           el.style.cursor = 'pointer';
           el.addEventListener('click', (ev) => {
             ev.stopPropagation();
-            this.cb.onSelectOreum(d.oreumId!);
+            const cur = this.labels.find((x) => x.id === d.id);
+            if (!cur) return;
+            if (cur.oreumId) this.cb.onSelectOreum(cur.oreumId);
+            const iid = cur.oreumId ? `oreum:${cur.oreumId}` : cur.infoId;
+            if (iid) this.cb.onSelectInfo?.(iid);
+          });
+          // 호버 시 해당 라벨을 최우선으로 다시 배치(다른 라벨에 가려져 있어도 드러남)
+          el.addEventListener('mouseenter', () => {
+            this.hoverLabelId = d.id;
+            el!.classList.add('hovered');
+            this.lastCamKey = '';
+          });
+          el.addEventListener('mouseleave', () => {
+            if (this.hoverLabelId === d.id) this.hoverLabelId = null;
+            el!.classList.remove('hovered');
+            this.lastCamKey = '';
           });
         }
         this.labelLayer.appendChild(el);
         this.labelEls.set(d.id, el);
       }
-      const cls = d.kind.startsWith('island-')
+      const baseCls = d.kind.startsWith('island-')
         ? `label island-label ${d.kind}` + (d.id === 'isl-airport2' ? ' is-site' : '')
-        : `label label-${d.kind.split(' ').join(' label-')}` + (d.oreumId && state.selectedOreum === d.oreumId ? ' selected' : '');
+        : `label label-${d.kind.split(' ').join(' label-')}` + (d.oreumId ? ' is-clickable' : '') + (d.badge ? ' has-badge' : '');
+      const extra = (d.oreumId && state.selectedOreum === d.oreumId ? ' selected' : '') + (this.hoverLabelId === d.id ? ' hovered' : '');
+      const cls = baseCls + extra;
       if (el.className !== cls) el.className = cls;
-      const html = `<span class="lbl-title">${d.title}</span>${d.sub ? `<span class="lbl-sub">${d.sub}</span>` : ''}`;
+      const html = `<span class="lbl-title">${d.title}</span>${d.sub ? `<span class="lbl-sub">${d.sub}</span>` : ''}${d.badge ? `<span class="lbl-badge" title="모식도·개념 위치">${d.badge}</span>` : ''}`;
       if (el.dataset.html !== html) {
         el.innerHTML = html;
         el.dataset.html = html;
       }
+      if (isClickable) el.style.pointerEvents = '';
     }
-    // 라벨 구성이 바뀌었으니 다음 프레임에 위치를 다시 계산하게 한다
     this.lastCamKey = '';
   }
 
@@ -1799,16 +1869,15 @@ export class SimulationScene {
     this.controls.update();
 
     // 멀리서 제주 전도를 볼 때는 안개를 옅게 해 섬 전체가 보이게 한다(가까운 시점은 기존 그대로)
+    const viewDist = this.camera.position.distanceTo(this.controls.target);
     {
-      const dist = this.camera.position.distanceTo(this.controls.target);
-      const tFog = clamp01((dist - 26) / 70);
+      const tFog = clamp01((viewDist - 26) / 70);
       (this.scene.fog as THREE.FogExp2).density = 0.0105 + (0.0015 - 0.0105) * tFog;
-      // 전도 시점에서는 조류 아이콘이 점잡음처럼 보이므로 숨긴다(가까운 시점에서는 그대로 표시)
-      if (this.state) this.birdMesh.visible = this.state.layers.birds && dist < 46;
     }
 
     const state = this.state;
     if (state) {
+      this.applyEmphasis(viewDist);
       // 항공기
       const exag = state.exag;
       for (const a of this.aircraft) {
@@ -1855,20 +1924,24 @@ export class SimulationScene {
 
       // ── 버드스트라이크: 히트맵 점멸 + 위험 경보 링 퍼짐 ──────────
       if (this.heatPoints) {
-        (this.heatPoints.material as THREE.PointsMaterial).opacity = 0.72 + 0.26 * (0.5 + 0.5 * Math.sin(this.time * 3.4));
+        const pm = this.heatPoints.material as THREE.PointsMaterial;
+        pm.opacity = 0.72 + 0.26 * (0.5 + 0.5 * Math.sin(this.time * 3.4));
+        pm.size = this.empKey === 'heat' ? 0.17 : 0.095;
       }
+      const hazardBoost = this.empKey === 'hazards' ? 1.35 : 1;
       for (const h of this.hazardRings) {
-        const ph = (this.time * 0.5 + h.phase) % 1;
+        const ph = (this.time * (this.empKey === 'hazards' ? 0.8 : 0.5) + h.phase) % 1;
         // 영향권 안쪽(0.25R)에서 바깥 테두리(R)까지 퍼지며 옅어진다
         const sc = h.base * (0.25 + 0.75 * ph);
         h.mesh.scale.set(sc, sc, 1);
-        h.mat.opacity = Math.pow(1 - ph, 1.25) * 0.85;
+        h.mat.opacity = Math.min(1, Math.pow(1 - ph, 1.25) * 0.85 * hazardBoost);
       }
 
       // ── 숨골·침수: 수위 상승 + 물결 고리 + 비 + 매몰 표식 맥박 ────
+      const pulseAmp = this.empKey === 'buried' ? 0.85 : 0.34;
       for (const p of this.sumgolPulses) {
         const w = 0.5 + 0.5 * Math.sin(this.time * 4.4 + p.phase);
-        const sc = 1 + 0.34 * w;
+        const sc = 1 + pulseAmp * w;
         p.mesh.scale.set(sc, sc, sc);
         p.mat.opacity = 0.55 + 0.42 * w;
       }
@@ -1884,13 +1957,15 @@ export class SimulationScene {
           const lvl = f.fromM + (f.toM - f.fromM) * ease;
           f.group.position.y = lvl * 0.001 * exag + 0.004;
           const shimmer = 0.5 + 0.5 * Math.sin(this.time * 2.6 + f.phase);
-          f.mat.emissiveIntensity = 0.2 + 0.16 * shimmer;
-          f.mat.opacity = 0.86 * Math.min(1, ease * 2.5) * (0.93 + 0.07 * shimmer);
+          const empWater = this.empKey === 'water' || this.empKey === 'ripple';
+          f.mat.emissiveIntensity = empWater ? 0.34 + 0.2 * shimmer : 0.2 + 0.16 * shimmer;
+          f.mat.opacity = Math.min(1, 0.86 * Math.min(1, ease * 2.5) * (0.93 + 0.07 * shimmer) * (empWater ? 1.12 : 1));
+          const ringBoost = this.empKey === 'ripple' ? 1.9 : this.empKey === 'water' ? 1.25 : 1;
           for (const r of f.rings) {
-            const ph = (this.time * 0.42 + r.phase) % 1;
+            const ph = (this.time * (this.empKey === 'ripple' ? 0.62 : 0.42) + r.phase) % 1;
             const sc = f.radiusKm * 0.42 * (0.25 + 0.75 * ph);
             r.mesh.scale.set(sc, sc, 1);
-            r.mat.opacity = Math.pow(1 - ph, 1.4) * 0.5 * Math.min(1, ease * 2);
+            r.mat.opacity = Math.min(1, Math.pow(1 - ph, 1.4) * 0.5 * Math.min(1, ease * 2) * ringBoost);
           }
         }
       }
@@ -1924,83 +1999,167 @@ export class SimulationScene {
     this.renderer.render(this.scene, this.camera);
   };
 
+  /**
+   * 라벨 배치: LOD(거리 단계별 노출) + 2D 충돌 회피(우선순위 낮은 라벨은 오프셋 또는 숨김) + 지시선.
+   * 카메라·화면 크기·호버 상태가 그대로면 DOM 갱신을 통째로 건너뛴다.
+   */
   private updateLabelPositions() {
     const w = this.viewW;
     const h = this.viewH;
-    // 카메라·화면 크기가 그대로면(정지 상태) DOM 갱신을 통째로 건너뛴다
     const cam = this.camera;
-    const camKey = `${w}|${h}|${cam.position.x.toFixed(4)},${cam.position.y.toFixed(4)},${cam.position.z.toFixed(4)}|${cam.quaternion.x.toFixed(5)},${cam.quaternion.y.toFixed(5)},${cam.quaternion.z.toFixed(5)},${cam.quaternion.w.toFixed(5)}`;
+    const emp = this.state?.emphasize ?? null;
+    const camKey = `${w}|${h}|${cam.position.x.toFixed(4)},${cam.position.y.toFixed(4)},${cam.position.z.toFixed(4)}|${cam.quaternion.x.toFixed(5)},${cam.quaternion.y.toFixed(5)},${cam.quaternion.z.toFixed(5)},${cam.quaternion.w.toFixed(5)}|${this.hoverLabelId ?? ''}|${emp ?? ''}`;
     if (camKey === this.lastCamKey) return;
     this.lastCamKey = camKey;
     const v = this.tmpVec;
     const sel = this.state?.selectedOreum ?? null;
-    // 카메라가 예정지에서 멀어지면(전도 시점) 상세 라벨을 숨기고 전도 라벨만 보여준다
-    const camDist = this.camera.position.distanceTo(this.controls.target);
+    // 카메라가 예정지에서 멀어지면(광역 시점) 상세 라벨을 숨기고 전도 라벨만 보여준다
+    const camDist = cam.position.distanceTo(this.controls.target);
     const farMode = camDist > 46;
     if (this.detailAreaLine) this.detailAreaLine.visible = farMode;
+    // LOD: 가까이(15.5km 이내) 확대했을 때만 세부 라벨(prio 2)을 노출한다.
+    // 범례에서 '⚠ 라벨'을 강조하는 동안에는 거리와 무관하게 서식지 라벨을 보여준다.
+    const showLow = camDist < 15.5 || emp === 'hotspots';
+    // 상단 바·하단 타임라인 높이(--tl-h)에 맞춘 안전 여백
+    const tlVar = parseFloat(document.documentElement.style.getPropertyValue('--tl-h'));
+    const tlH = Number.isFinite(tlVar) ? tlVar : w < 700 ? 54 : 104;
+    const bottomReserve = w < 700 ? tlH + 78 : tlH + 46;
+    const maxBottom = h - bottomReserve;
+    const minTop = w < 700 ? 116 : w < 1120 ? 166 : 128;
+
     const rank = (d: LabelDef): number => {
+      if (d.id === this.hoverLabelId) return -1;
+      if (d.oreumId && d.oreumId === sel) return 0;
       if (d.kind.startsWith('island-')) {
-        if (!farMode) return 9;
+        if (!farMode) return 99;
         if (d.id === 'isl-airport2') return 0;
         if (d.id === 'isl-jeju-airport') return 1;
         if (d.kind === 'island-distance') return 5;
         return 2;
       }
-      if (d.oreumId && d.oreumId === sel) return 0;
-      if (d.id === 'airport') return 1;
-      if (d.kind.startsWith('oreum')) return d.kind.includes('cut') || d.kind.includes('obstacle') ? 2 : 3;
-      if (d.kind === 'ols' || d.kind === 'path') return 4;
-      if (d.kind === 'landmark') return 5;
-      return 6;
+      if (d.prio === 0) {
+        if (d.id === 'airport') return 1;
+        if (d.kind === 'flood') return 2;
+        return 3;
+      }
+      if (d.kind.startsWith('oreum')) return d.kind.includes('cut') || d.kind.includes('obstacle') ? 4 : 5;
+      if (d.kind === 'landmark' || d.kind === 'habitat') return 6;
+      if (d.kind === 'ols' || d.kind === 'path') return 7;
+      return 8;
     };
     const order = [...this.labels].sort((a, b) => rank(a) - rank(b));
     const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    const hide = (el: HTMLDivElement) => {
+      el.style.opacity = '0';
+      el.style.pointerEvents = 'none';
+      el.classList.remove('has-leader');
+    };
 
     for (const d of order) {
       const el = this.labelEls.get(d.id);
       if (!el) continue;
       const isIslandLabel = d.kind.startsWith('island-');
+      const isFocus = d.id === this.hoverLabelId || !!(d.oreumId && d.oreumId === sel);
       if (isIslandLabel !== farMode) {
-        el.style.opacity = '0';
-        el.style.pointerEvents = 'none';
+        hide(el);
         continue;
       }
-      v.set(d.x, d.y, d.z).project(this.camera);
+      if (!isFocus) {
+        if (farMode && d.prio > 0) {
+          hide(el);
+          continue;
+        }
+        // 전경·중거리에서는 핵심 라벨만, 세부 라벨은 확대 시에만
+        if (!farMode && d.prio === 2 && !showLow) {
+          hide(el);
+          continue;
+        }
+      }
+      v.set(d.x, d.y, d.z).project(cam);
       const visible = v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.07 && Math.abs(v.y) < 1.1;
       if (!visible) {
-        el.style.opacity = '0';
-        el.style.pointerEvents = 'none';
+        hide(el);
         continue;
       }
       const px = ((v.x + 1) / 2) * w;
       const pyBase = ((1 - v.y) / 2) * h;
+      const isIslandLabelNeed = isIslandLabel;
       const titlePx = d.kind.startsWith('oreum') || d.id === 'airport' || d.kind === 'island-major' ? 10.6 : 9.5;
       const subPx = 8.3;
-      const lw = Math.max(d.title.length * titlePx, (d.sub?.length ?? 0) * subPx) + 18;
-      const isDist = d.kind === 'island-distance';
-      const lh = isDist ? 22 : d.sub ? 35 : 21;
+      const lw = Math.max(d.title.length * titlePx, (d.sub?.length ?? 0) * subPx) + 18 + (d.badge ? 14 : 0);
+      const isFixed = d.kind === 'island-distance' || d.kind === 'island-area' || ((d.prio === 0 || isIslandLabelNeed) && !d.oreumId && d.kind !== 'flood');
+      const lh = isFixed || !d.sub ? 22 : 36;
 
-      // 겹치면 위로 살짝 올려 라벨을 분리(간단한 그리디 디클러터)
+      // 충돌 회피: 위로 조금씩 올려 빈 자리를 찾고, 끝내 겹치면(우선순위가 낮은 라벨) 숨긴다
       let off = 0;
-      const tries = isDist ? 3 : 11;
-      for (let k = 0; k < tries; k++) {
-        const cand = -k * (lh + 5);
+      let ok = false;
+      const maxTries = isFocus || isFixed ? 4 : d.prio === 0 ? 4 : d.prio === 1 ? 3 : 2;
+      for (let k = 0; k < maxTries; k++) {
+        const cand = -k * (lh + 6);
         const r = { x0: px - lw / 2 - 3, y0: pyBase + cand - lh - 3, x1: px + lw / 2 + 3, y1: pyBase + cand + 3 };
         const hit = placed.some((p) => !(r.x1 < p.x0 || r.x0 > p.x1 || r.y1 < p.y0 || r.y0 > p.y1));
-        if (!hit || k === tries - 1) {
+        if (!hit) {
           off = cand;
           placed.push(r);
+          ok = true;
           break;
         }
       }
-      // 상단 바 아래로는 올라가지 않게(모바일은 상단 바가 2줄)
-      // 상단 바 + 분석 주제 전환 바 아래로는 올라가지 않게
-      const minBottom = (w < 700 ? 116 : w < 1120 ? 166 : 128) + lh;
-      if (pyBase + off < minBottom) off = minBottom - pyBase;
+      if (!ok) {
+        hide(el);
+        continue;
+      }
+      // 화면 위·아래 여백(상단 바, 타임라인) 안으로 보정
+      let py = pyBase + off;
+      if (py - lh < minTop) py = minTop + lh;
+      if (py > maxBottom) py = maxBottom;
+      off = py - pyBase;
+
       el.style.opacity = '';
-      if (d.oreumId) el.style.pointerEvents = 'auto';
-      el.style.transform = `translate(-50%, -100%) translate(${px.toFixed(1)}px, ${(pyBase + off).toFixed(1)}px)`;
+      el.style.pointerEvents = el.classList.contains('is-clickable') ? 'auto' : 'none';
+      el.style.transform = `translate(-50%, -100%) translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+      // 라벨이 기준점에서 떨어져 올라간 경우 얇은 지시선으로 연결
+      if (off < -6) {
+        el.classList.add('has-leader');
+        el.style.setProperty('--lead', `${Math.min(160, Math.round(-off))}px`);
+      } else {
+        el.classList.remove('has-leader');
+      }
     }
+  }
+
+  /**
+   * 범례 호버 연동: 강조할 기호(emphasize)가 있으면 나머지 레이어를 잠시 숨기고 해당 레이어만 키운다.
+   * null이면 평소 상태로 복귀한다.
+   */
+  private applyEmphasis(dist: number) {
+    const st = this.state;
+    if (!st) return;
+    const emp = st.emphasize ?? null;
+    this.empKey = emp;
+    const isBirdEmp = emp === 'heat' || emp === 'hazards' || emp === 'birds' || emp === 'hotspots';
+    const isFloodEmp = emp === 'water' || emp === 'ripple' || emp === 'buried' || emp === 'keep' || emp === 'stream';
+
+    // 버드스트라이크 레이어
+    const showHeat = st.layers.heatmap && dist < 46 && (!isBirdEmp || emp === 'heat');
+    if (this.heatPoints) this.heatPoints.visible = showHeat;
+    this.hazardGroup.visible = !!st.layers.heatmap && (!isBirdEmp || emp === 'hazards');
+    this.birdMesh.visible = st.layers.birds && dist < 46 && (!isBirdEmp || emp === 'birds');
+
+    // 숨골·침수 레이어
+    const showMarkers = st.layers.sumgol && (!isFloodEmp || emp === 'buried' || emp === 'keep' || emp === 'stream');
+    this.sumgolMarkers.visible = showMarkers;
+    if (this.sumgolStream) this.sumgolStream.visible = !!st.layers.sumgol && (!isFloodEmp || emp === 'stream' || emp === 'buried' || emp === 'keep');
+    const showWater = !isFloodEmp || emp === 'water' || emp === 'ripple';
+    for (const f of this.floodSurfaces) f.group.visible = showWater;
+    if (this.rain) {
+      this.rain.visible = !!st.layers.sumgol && st.hiddenDrain.mode === 'buried' && st.hiddenDrain.zones.some((z) => z.levelM != null && z.maxDepthM > 0.025) && !isFloodEmp;
+    }
+
+    // 라벨 강조: 기호를 강조할 때는 다른 라벨을 흐리게, '⚠ 라벨'을 강조하면 서식지 라벨만 밝게
+    const dim = (isBirdEmp && emp !== 'hotspots') || isFloodEmp;
+    this.labelLayer.classList.toggle('labels-dim', dim);
+    this.labelLayer.classList.toggle('labels-emph-hotspots', emp === 'hotspots');
   }
 
   dispose() {
