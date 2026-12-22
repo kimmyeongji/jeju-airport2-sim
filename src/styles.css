@@ -3936,6 +3936,47 @@ details.fold[open] > summary {
   z-index: 5;
 }
 
+/* 범례 안 새 색 구분 키 (v0.11) */
+.bird-key {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.bk-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.bk-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.bk-item i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.bk-item.bk-risky i {
+  background: linear-gradient(135deg, #ff2d3f, #ff8a1f);
+}
+
+.bk-note {
+  margin: 5px 0 0;
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: #8fa1b8;
+}
+
 /* 범례 안 서식지·핫스폿 목록 (v0.11) — 지도 위 모든 서식지를 한눈에 확인 */
 .habitat-list {
   margin-top: 8px;
