@@ -30,6 +30,7 @@ const INITIAL_LAYERS: LayerState = {
   birds: true,
   hotspots: true,
   sumgol: true,
+  landuse: false,
 };
 
 /** 분석 주제별 기본 시점 프리셋 */

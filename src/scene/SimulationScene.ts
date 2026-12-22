@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { BIRD_HOTSPOTS, BIRD_SPECIES, BIRD_BY_ID, type BirdId } from '../data/birds';
+import { LANDUSE_GRID, SEONGSAN_VILLAGES } from '../data/landuse';
 import { JEJU_DEM } from '../data/jejuDem';
 import { JEJU_ISLAND, LANDMARKS, OREUMS, PLACES, SITE, toLatLon, toXZ } from '../data/site';
 import { ONPYEONG_STREAM, SUMGGOL_POINTS } from '../data/sumgol';
@@ -137,6 +138,8 @@ export interface LayerState {
   birds: boolean;
   hotspots: boolean;
   sumgol: boolean;
+  /** 농지(WorldCover 경작지) + 계획 부지 안 '사라질 농지' + 성산읍 리 라벨 */
+  landuse: boolean;
 }
 
 export interface SceneState {
@@ -279,6 +282,10 @@ export class SimulationScene {
   private rain: THREE.LineSegments | null = null;
   private rainSeeds: Float32Array | null = null;
   private birdMesh!: THREE.InstancedMesh;
+  /** 농지·마을 레이어 (WorldCover 경작지 격자 + 부지 안 강조) */
+  private landuseGroup = new THREE.Group();
+  private landuseMesh: THREE.Mesh | null = null;
+  private landuseTex: THREE.DataTexture | null = null;
   private birdUniforms: { value: number } | null = null;
   private birdPhases: Float32Array | null = null;
   private agents: Agent[] = [];
@@ -372,6 +379,7 @@ export class SimulationScene {
     this.buildAirport();
     this.buildPickers();
     this.buildBirds();
+    this.scene.add(this.landuseGroup);
     this.buildRain();
     this.scene.add(
       this.obstacleGroup,
@@ -909,6 +917,102 @@ export class SimulationScene {
     this.scene.add(this.birdMesh);
   }
 
+  // ────────────────────────────── 농지 · 사라질 농지 (WorldCover) ──────────────────────────────
+
+  private clearLanduse() {
+    if (this.landuseMesh) {
+      this.landuseGroup.remove(this.landuseMesh);
+      this.landuseMesh.geometry.dispose();
+      (this.landuseMesh.material as THREE.MeshBasicMaterial).dispose();
+      this.landuseMesh = null;
+    }
+    if (this.landuseTex) {
+      this.landuseTex.dispose();
+      this.landuseTex = null;
+    }
+  }
+
+  /**
+   * ESA WorldCover 2021(10m) 경작지 격자(100m)를 지형 위에 반투명으로 드레이프한다.
+   *  - 초록: 농지(부지 밖)  /  주황: 계획 부지(모델 경계) 안의 농지 = 사라질 농지
+   * 시각화용 레이어이며 위험·절취 계산에는 쓰이지 않는다.
+   */
+  private rebuildLanduse(state: SceneState) {
+    this.clearLanduse();
+    const n = LANDUSE_GRID.n;
+    const step = LANDUSE_GRID.cellKm;
+    const half = (n * step) / 2;
+    const raw = decodeBase64Bytes(LANDUSE_GRID.dataBase64);
+    const texData = new Uint8Array(n * n * 4);
+    for (let i = 0; i < n * n; i++) {
+      const c = raw[i];
+      if (c === 1) {
+        // 농지(부지 밖) — 초록
+        texData[i * 4] = 110;
+        texData[i * 4 + 1] = 231;
+        texData[i * 4 + 2] = 120;
+        texData[i * 4 + 3] = 104;
+      } else if (c === 2) {
+        // 사라질 농지(부지 안) — 주황
+        texData[i * 4] = 255;
+        texData[i * 4 + 1] = 132;
+        texData[i * 4 + 2] = 20;
+        texData[i * 4 + 3] = 228;
+      }
+    }
+    const tex = new THREE.DataTexture(texData, n, n, THREE.RGBAFormat);
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
+    tex.needsUpdate = true;
+    this.landuseTex = tex;
+
+    const exag = state.exag;
+    const pos = new Float32Array(n * n * 3);
+    const uv = new Float32Array(n * n * 2);
+    const idx: number[] = [];
+    for (let iz = 0; iz < n; iz++) {
+      const z = -half + (iz + 0.5) * step;
+      for (let ix = 0; ix < n; ix++) {
+        const x = -half + (ix + 0.5) * step;
+        const i = iz * n + ix;
+        pos[i * 3] = x;
+        pos[i * 3 + 1] = Math.max(sampleHeight(state.scenario.finalH, x, z), 2) * 0.001 * exag + 0.055;
+        pos[i * 3 + 2] = z;
+        uv[i * 2] = (ix + 0.5) / n;
+        uv[i * 2 + 1] = (iz + 0.5) / n;
+      }
+    }
+    for (let iz = 0; iz < n - 1; iz++) {
+      for (let ix = 0; ix < n - 1; ix++) {
+        const a = iz * n + ix;
+        const b = a + 1;
+        const c = a + n;
+        const d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 2;
+    this.landuseMesh = mesh;
+    this.landuseGroup.add(mesh);
+  }
+
   /** 침수 시나리오에서 내리는 비(시각 효과 전용 — 실제 강우장이 아니다) */
   private buildRain() {
     const N = 380;
@@ -982,7 +1086,11 @@ export class SimulationScene {
     }
     if (cutChanged || exagChanged) {
       this.rebuildObstacles(state);
+      this.clearLanduse();
     }
+    // 농지·마을 레이어: 켜져 있을 때만 생성(지형 높이·과장에 맞춰 드레이프)
+    if (state.layers.landuse && !this.landuseMesh) this.rebuildLanduse(state);
+    this.landuseGroup.visible = state.layers.landuse;
     if (exagChanged) {
       this.airportGroup.scale.y = exag / BASE_EXAG;
       this.olsGroup.scale.y = exag / BASE_EXAG;
@@ -1535,6 +1643,20 @@ export class SimulationScene {
           prio: 0,
         });
       }
+      // 성산읍 리 라벨 — 농지·마을 레이어가 켜졌을 때만 표시
+      if (state.layers.landuse) {
+        for (const v of SEONGSAN_VILLAGES) {
+          defs.push({
+            id: `village-${v.name}`,
+            kind: 'village',
+            title: v.name,
+            x: v.x,
+            y: Math.max(sampleHeight(state.scenario.finalH, v.x, v.z), 2) * 0.001 * exag + 0.16,
+            z: v.z,
+            prio: 1,
+          });
+        }
+      }
       for (const pl of PLACES) {
         const g = sampleHeight(state.scenario.finalH, pl.x, pl.z);
         const isHabitat = pl.kind === 'habitat';
@@ -2047,6 +2169,7 @@ export class SimulationScene {
         return 3;
       }
       if (d.kind.startsWith('oreum')) return d.kind.includes('cut') || d.kind.includes('obstacle') ? 4 : 5;
+      if (d.kind === 'village') return 5.5;
       if (d.kind === 'landmark' || d.kind === 'habitat') return 6;
       if (d.kind === 'ols' || d.kind === 'path') return 7;
       return 8;
@@ -2088,7 +2211,7 @@ export class SimulationScene {
       const px = ((v.x + 1) / 2) * w;
       const pyBase = ((1 - v.y) / 2) * h;
       const isIslandLabelNeed = isIslandLabel;
-      const titlePx = d.kind.startsWith('oreum') || d.id === 'airport' || d.kind === 'island-major' ? 10.6 : 9.5;
+      const titlePx = d.kind.startsWith('oreum') || d.id === 'airport' || d.kind === 'island-major' ? 10.6 : d.kind === 'village' ? 9.6 : 9.5;
       const subPx = 8.3;
       const lw = Math.max(d.title.length * titlePx, (d.sub?.length ?? 0) * subPx) + 18 + (d.badge ? 14 : 0);
       const isFixed = d.kind === 'island-distance' || d.kind === 'island-area' || ((d.prio === 0 || isIslandLabelNeed) && !d.oreumId && d.kind !== 'flood');
@@ -2232,6 +2355,14 @@ function aircraftPose(op: 'arr19' | 'dep01' | 'arr01' | 'dep19', tau: number): {
 
 function n3(v: number): number {
   return v;
+}
+
+/** base64 → Uint8Array (브라우저·Node 공통) */
+function decodeBase64Bytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 /**

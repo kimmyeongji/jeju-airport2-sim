@@ -2,6 +2,7 @@ import type { LayerState } from '../scene/SimulationScene';
 import type { Topic } from './TopBar';
 import type { PresetKey } from '../data/site';
 import { SUMGGOL_FACTS } from '../data/sumgol';
+import { CROPLAND_STATS } from '../data/landuse';
 import type { HiddenDrainMode, SumgolResult } from '../sim/sumgol';
 import { formatVolume, type ScenarioResult } from '../sim/scenario';
 
@@ -43,7 +44,10 @@ const LAYER_META: { key: keyof LayerState; label: string; hint: string; dot: str
   { key: 'hotspots', label: '조류 서식지·핫스폿 라벨', hint: '하도종달 철새도래지·우도 연안 등 (모식)', dot: '#5eead4' },
   { key: 'sumgol', label: '숨골 · 침수 수면', hint: '숨골 표식, 온평천(모식), 저지대 침수', dot: '#3b82f6' },
   { key: 'labels', label: '오름 · 시설 라벨', hint: '오름 상태와 절취 깊이 표시', dot: '#e6edf7' },
+  { key: 'landuse', label: '농지 · 사라질 농지 (리 마을)', hint: '초록=농지, 주황=계획 부지 안 농지 · 리 이름 표시', dot: 'linear-gradient(135deg,#4ade80,#f97316)' },
 ];
+
+const FARM_CLASS_KO: Record<string, string> = { tree: '산림', cropland: '농지', grass: '초지', built: '시가지', bare: '나지' };
 
 /**
  * 왼쪽 패널 = "입력(설정)".
@@ -80,6 +84,7 @@ export function LeftPanel({
   const olsCut = ols.stats.filter((s) => s.status === 'cut').length;
   const olsClearNames = ols.stats.filter((s) => s.status !== 'cut').map((s) => s.name);
   // 버드스트라이크 주제에서는 숨골 레이어를, 숨골·침수 주제에서는 조류 레이어를 숨긴다
+  const maxVillageCrop = Math.max(...CROPLAND_STATS.byVillage.map((v) => v.areaKm2));
   const visibleLayers = LAYER_META.filter((l) =>
     topic === 'flood' ? l.key !== 'heatmap' && l.key !== 'birds' && l.key !== 'hotspots' : l.key !== 'sumgol',
   );
@@ -284,6 +289,64 @@ export function LeftPanel({
           </p>
         </section>
       )}
+
+      {/* 성산읍 마을 · 사라질 농지 — ESA WorldCover 2021(10m) + OSM 리 경계 기반 근사치 */}
+      <section className="panel-section farm-section">
+        <div className="section-head">
+          <h2>성산읍 마을 · 사라질 농지</h2>
+          <span className="section-tag">위성 토지피복 10m</span>
+        </div>
+        <button
+          type="button"
+          className={`farm-toggle ${layers.landuse ? 'active' : ''}`}
+          onClick={() => onLayer('landuse')}
+          aria-pressed={layers.landuse}
+          title="지도에 농지(초록)·사라질 농지(주황)와 성산읍 리 이름을 표시합니다"
+        >
+          <span className="farm-toggle-box" aria-hidden>
+            {layers.landuse ? '✓' : ''}
+          </span>
+          {layers.landuse ? '지도에 농지·마을 표시 중' : '지도에 농지·마을 표시'}
+        </button>
+        <div className="farm-total">
+          <div className="farm-total-main">
+            <span>사라질 농지 (계획 부지 안)</span>
+            <b>
+              {CROPLAND_STATS.croplandInFootprintKm2.toFixed(2)}
+              <small>㎢</small>
+            </b>
+            <em>
+              {CROPLAND_STATS.croplandInFootprintHa} ha · 부지의 {CROPLAND_STATS.croplandSharePct}%
+            </em>
+          </div>
+          <div className="farm-classes">
+            {CROPLAND_STATS.classInside.slice(0, 4).map((c) => (
+              <span key={c.name} className={`farm-class farm-class-${c.name}`}>
+                <i aria-hidden /> {FARM_CLASS_KO[c.name] ?? c.name} {c.pct}%
+              </span>
+            ))}
+          </div>
+        </div>
+        <ul className="farm-villages" aria-label="리별 사라질 농지">
+          {CROPLAND_STATS.byVillage.filter((v) => v.areaKm2 >= 0.005).map((v) => (
+            <li key={v.name}>
+              <span className="farm-v-name">{v.name}</span>
+              <span className="farm-v-bar">
+                <i style={{ width: `${Math.max(3, (v.areaKm2 / maxVillageCrop) * 100)}%` }} />
+              </span>
+              <b>
+                {v.areaKm2.toFixed(2)}
+                <small>㎢</small>
+              </b>
+              <em>{v.sharePct}%</em>
+            </li>
+          ))}
+        </ul>
+        <p className="farm-note">
+          ※ ESA WorldCover 2021(10m) 경작지 분류를 모델 부지 경계(약 {CROPLAND_STATS.footprintAreaKm2.toFixed(2)}㎢) 안에서 계산하고 OSM 리 경계로 배분한 근사치입니다.
+          부지 경계는 실제 고시 도면이 아니며, OSM landuse에는 부지 내부 농지 매핑이 거의 없어(0㎢) 위성 토지피복을 사용했습니다. 실제 지적·작물·휴경과 다를 수 있습니다.
+        </p>
+      </section>
 
       {/* 표시 설정(레이어·수직 과장·내보내기)은 기본 접힘 */}
       <details className="fold">

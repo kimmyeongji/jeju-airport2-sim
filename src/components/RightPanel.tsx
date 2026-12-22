@@ -4,6 +4,7 @@ import { MONTHS, MONTHS_EN } from '../sim/engine';
 import type { RiskResult } from '../sim/birds';
 import { OREUMS, type PresetKey } from '../data/site';
 import { MIGRATION_SEASONS, migrationOf, migrationSeasonOf } from '../data/birds';
+import { GBIF_OBS } from '../data/birdObservations';
 import { formatVolume, type ScenarioResult } from '../sim/scenario';
 
 export interface ChartDatum {
@@ -257,8 +258,9 @@ export function RightPanel(props: Props) {
             {mig.dirZ !== 0 && <span className="mig-now-tag">{mig.dirText === '남→북' ? '남→북 북상' : '북→남 남하'}</span>}
           </p>
           <p className="mig-note">
-            ※ 실제 조류 조사로 만든 분포가 아닙니다. 서식지 위치·범위, 종별 개체수, 도래 지수는 <b>모식·합성 가정</b>이며, 이동 방향(봄 남→북 / 가을 북→남)만 동아시아–대양주
-            철새이동경로(EAAF)의 일반적 방향을 참고했습니다.
+            <b>계절 도래 지수는 GBIF 실제 관측 기록</b>(성산읍 일대 {GBIF_OBS.bbox}, {GBIF_OBS.totalRecords.toLocaleString()}건 · {GBIF_OBS.retrieved} 조회, eBird 중심)의
+            월별 분포를 종군별로 정규화한 값입니다. 관측 기록 수는 실제 개체수가 아니라 탐조 노력의 영향을 받습니다. <b>서식지 위치·범위·개체수는 모식·합성 가정</b>이며, 이동
+            방향(봄 남→북 / 가을 북→남)만 동아시아–대양주 철새이동경로(EAAF)의 일반적 방향을 참고했습니다.
           </p>
         </div>
         <MonthChart chart={chart} monthIdx={monthIdx} presetKey={presetKey} onMonth={onMonth} onSelectInfo={onSelectInfo} />
@@ -289,7 +291,8 @@ export function RightPanel(props: Props) {
           </b>
           <br />
           <span className="chart-read-sub">
-            봄 북상(남→북)·가을 남하(북→남) 이동 시기와 겨울철에 값이 커지고 여름에 작아지는 것은 계절별 도래 지수(합성 가정) 때문입니다.
+            봄·가을 이동 시기와 겨울철에 값이 커지고 여름에 작아지는 것은 GBIF 실제 관측 기록(성산읍 일대 {GBIF_OBS.totalRecords.toLocaleString()}건)의 월별 분포를 종군별 상대 지수로
+            정규화한 결과입니다(관측 노력 편향 포함).
           </span>
         </p>
       </section>

@@ -29,11 +29,6 @@ export const ALL_OREUM_IDS = OREUMS.map((o) => o.id);
 export const MONTHS = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
 export const MONTHS_EN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-/** 6~8월(하절기) 여부 — 일출·일몰 표시용 */
-export function isSummerMonth(m: number): boolean {
-  return m >= 4 && m <= 8;
-}
-
 export function createEngine(): Engine {
   const world = buildWorld();
   const all = getScenario(world, ALL_OREUM_IDS);

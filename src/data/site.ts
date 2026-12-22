@@ -470,4 +470,19 @@ export const SOURCES = [
     label: 'ICAO Doc 9137 (Airport Services Manual, Part 3 — Bird Control) · ICAO Annex 14',
     note: '공항 반경 13km 조류 위험 관리 권역 권고, 조류충돌 대부분이 지표 500ft 이하에서 발생. 장애물 제한표면(OLS)은 ICAO Annex 14 개념을 단순화.',
   },
+  {
+    label: 'GBIF.org Occurrence API — class Aves 관측 기록 (v0.10)',
+    note: '성산읍 일대(33.36–33.51°N, 126.84–126.98°E) 좌표 포함 조류 기록 31,805건(2026-12-22 조회, eBird Observation Dataset 약 70%). 갈매기류(Laridae)·철새·텃새·맹금류 4개 종군의 월별 기록 수를 12개월 평균=1로 정규화해 계절 도래 지수로 사용. 개체수가 아닌 관측 기록 수이므로 탐조 노력 편향이 있으며, 공간 분포(핫스폿)는 여전히 모식 배치.',
+    url: 'https://www.gbif.org/',
+  },
+  {
+    label: 'ESA WorldCover 2021 v200 (10m) — 경작지(class 40) · CC BY 4.0 (v0.10)',
+    note: 'AWS 공개 COG 타일 ESA_WorldCover_10m_2021_v200_N33E126_Map 에서 상세 월드(24×24km) 영역을 읽어 100m 격자로 집계. 모델 부지 경계(5.68㎢, 단순화 경계) 안의 경작지 1.35㎢(23.8%)를 "사라질 농지"로 표시하고 OSM 리 경계로 배분. 2021년 위성 분류이며 실제 지적·작물·휴경과 다를 수 있음.',
+    url: 'https://esa-worldcover.org/',
+  },
+  {
+    label: 'OpenStreetMap / Nominatim — 성산읍 11개 리 행정경계 (ODbL 1.0, v0.10)',
+    note: '온평리·신산리·난산리·수산리·고성리·오조리·성산리·삼달리·신천리·신풍리·시흥리의 리 중심 좌표와 행정경계(relation)를 Nominatim polygon_geojson으로 조회해 리별 농지 배분과 지도 라벨에 사용. OSM landuse에는 부지 내부 농지 매핑이 거의 없었음(0㎢).',
+    url: 'https://www.openstreetmap.org/',
+  },
 ] as const;

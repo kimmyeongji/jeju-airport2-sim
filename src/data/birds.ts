@@ -1,7 +1,11 @@
+import { observedSeasonIndex } from './birdObservations';
+
 /**
  * 조류(버드스트라이크) 모델 데이터.
- * 종·계절·시간대·열량 등은 실제 조사 자료가 아니라, 공개 문헌의 일반적 패턴을 참고해
- * 시뮬레이션용으로 합성한 [가정] 값이다.
+ * - 종별 '계절 도래 지수(season)'는 2026-12-22 조회한 GBIF 실제 관측 기록(성산읍 일대, class Aves)의
+ *   월별 기록 수를 종군별로 정규화한 상대 지수다(src/data/birdObservations.ts 참고 — 관측 노력 편향 포함).
+ * - 반면 핫스폿 위치·범위·강도, 개체수(공기 기둥 밀도), 충돌 단면적, 일중 활동 곡선은
+ *   실제 조사 자료가 아니라 공개 문헌의 일반적 패턴을 참고해 합성한 [가정] 값이다.
  */
 
 export type BirdId = 'gull' | 'migrant' | 'resident' | 'raptor';
@@ -32,7 +36,7 @@ export interface BirdSpecies {
   /** 고도 분포: Gamma(shape=2, scale=mu) (단위 m). 평균 고도 = 2*mu */
   altitudeMu: number;
   altitudeMaxM: number;
-  /** 월별 도래 지수 (1월~12월) */
+  /** 월별 도래 지수 (1월~12월) — GBIF 실제 관측 기록 기반 상대 지수(관측 노력 영향 포함) */
   season: number[];
   /** 일중 활동: 아침·저녁 피크 진폭, 주간 상승, 야간 기저 */
   diurnal: { dawn: number; dusk: number; day: number; night: number };
@@ -54,11 +58,11 @@ export const BIRD_SPECIES: BirdSpecies[] = [
     columnDensity: 22,
     altitudeMu: 14,
     altitudeMaxM: 320,
-    season: [1.0, 0.95, 0.8, 0.6, 0.5, 0.4, 0.4, 0.45, 0.55, 0.7, 0.85, 1.0],
+    season: observedSeasonIndex('gull'),
     diurnal: { dawn: 0.55, dusk: 0.65, day: 0.15, night: 0.65 },
     severity: '중대',
     severityNote: '0.4~0.5kg급. 무리로 접근하면 엔진 흡입 위험이 커진다.',
-    seasonNote: '겨울철(11~3월) 연안·항포구에 집중',
+    seasonNote: '겨울철(12~2월) 연안·항포구에 집중 — GBIF 월별 기록에서도 1~2월 최다',
   },
   {
     id: 'migrant',
@@ -71,11 +75,11 @@ export const BIRD_SPECIES: BirdSpecies[] = [
     columnDensity: 16,
     altitudeMu: 38,
     altitudeMaxM: 420,
-    season: [0.45, 0.4, 0.7, 1.0, 0.8, 0.3, 0.25, 0.45, 0.9, 1.0, 0.65, 0.5],
+    season: observedSeasonIndex('migrant'),
     diurnal: { dawn: 0.9, dusk: 0.75, day: 0.1, night: 0.8 },
     severity: '중대',
     severityNote: '대형 무리가 저고도로 이동. 보호종이 포함될 수 있어 사회적 민감도가 높다.',
-    seasonNote: '봄(3~5월)·가을(9~11월) 이동 시기와 겨울철에 증가',
+    seasonNote: '겨울 월동 오리류·봄(4월)·가을(10~11월) 이동 시기에 증가 — GBIF 월별 기록 기반',
   },
   {
     id: 'resident',
@@ -88,11 +92,11 @@ export const BIRD_SPECIES: BirdSpecies[] = [
     columnDensity: 20,
     altitudeMu: 9,
     altitudeMaxM: 200,
-    season: [0.5, 0.5, 0.55, 0.65, 0.8, 0.95, 1.0, 1.0, 0.92, 0.75, 0.6, 0.52],
+    season: observedSeasonIndex('resident'),
     diurnal: { dawn: 0.5, dusk: 0.45, day: 0.2, night: 0.85 },
     severity: '경미',
     severityNote: '소형 텃새. 단독 충돌은 대체로 경미하지만 개체 수가 많다.',
-    seasonNote: '여름 번식기(6~9월)에 증가. 공항 초지·농경지에 적응',
+    seasonNote: '텃새·여름새 포함 — GBIF 기록은 봄·가을에 많고 여름(7~8월)에 적음',
   },
   {
     id: 'raptor',
@@ -105,11 +109,11 @@ export const BIRD_SPECIES: BirdSpecies[] = [
     columnDensity: 0.35,
     altitudeMu: 30,
     altitudeMaxM: 380,
-    season: [0.8, 0.75, 0.8, 0.95, 0.85, 0.6, 0.55, 0.6, 0.85, 1.0, 0.9, 0.82],
+    season: observedSeasonIndex('raptor'),
     diurnal: { dawn: 0.25, dusk: 0.35, day: 0.7, night: 0.9 },
     severity: '심각',
     severityNote: '개체 수는 적지만 체중이 커 충돌 시 피해 등급이 높다. 오름 능선·정상부를 주로 이용.',
-    seasonNote: '가을~겨울 이동 시기에 증가, 오름 정상부와 능선을 따라 활동',
+    seasonNote: '겨울~이른 봄과 가을에 기록이 많음 — 오름 정상부와 능선을 따라 활동(가정)',
   },
 ];
 
