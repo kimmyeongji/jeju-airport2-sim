@@ -289,7 +289,7 @@ export const PLACES: { id: string; name: string; sub?: string; kind: 'place' | '
   {
     id: 'hado',
     name: '하도종달 철새도래지',
-    sub: '철새 서식지 · 모식 위치',
+    sub: '철새 서식지 · 예정지 북쪽 약 10km',
     kind: 'habitat',
     lat: 33.503,
     lon: 126.907,
@@ -298,7 +298,7 @@ export const PLACES: { id: string; name: string; sub?: string; kind: 'place' | '
   {
     id: 'udo-coast',
     name: '우도 연안 서식지',
-    sub: '철새·갈매기 · 모식 위치',
+    sub: '철새·갈매기 서식지',
     kind: 'habitat',
     lat: 33.5005,
     lon: 126.948,

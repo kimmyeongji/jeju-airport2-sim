@@ -1,0 +1,627 @@
+/**
+ * 해설·근거 콘텐츠 모음 (v0.7)
+ * 문구만 다듬고 싶을 때 이 파일만 수정하면 화면(히어로 한 줄 해설, 상세 카드, 해설 드로어, 용어집)에
+ * 모두 반영된다. 수치는 기존 데이터·시뮬레이션 결과에서 실시간으로 가져온다.
+ */
+import { BIRD_HOTSPOTS, BIRD_SPECIES, type BirdId } from '../data/birds';
+import { JEJU_ISLAND, LANDMARKS, OREUMS, PLACES, SITE } from '../data/site';
+import { FLOOD_ASSUMPTIONS, FLOOD_ZONES, SUMGGOL_FACTS, SUMGGOL_POINTS } from '../data/sumgol';
+import type { RiskResult } from '../sim/birds';
+import { MONTHS } from '../sim/engine';
+import { formatVolume, type OreumStat, type ScenarioResult } from '../sim/scenario';
+import type { HiddenDrainMode, SumgolResult } from '../sim/sumgol';
+
+// ─────────────────────────── 시간·계절 해설 ───────────────────────────
+
+export interface TimeContext {
+  icon: '☀' | '☾';
+  season: string;
+  seasonNote: string;
+  period: string;
+  periodDesc: string;
+  /** 예: "4월 봄 이동 시기 · 01:00 심야 — 야간 이동·활동 시간대" */
+  title: string;
+  /** 예: "봄 이동 시기 · 심야" */
+  short: string;
+}
+
+const SEASON_RULES: { months: number[]; label: string; note: string }[] = [
+  { months: [11, 0, 1], label: '겨울철', note: '월동 조류가 연안에 머무는 시기' },
+  { months: [2, 3, 4], label: '봄 이동 시기', note: '봄 철새가 북상하며 일시에 늘어나는 시기' },
+  { months: [5, 6, 7], label: '여름철', note: '번식·포식 활동 시기로 이동하는 철새는 적은 시기' },
+  { months: [8, 9, 10], label: '가을 이동 시기', note: '가을 철새가 남하하며 일시에 크게 늘어나는 시기' },
+];
+
+export function seasonOf(monthIdx: number): { label: string; note: string } {
+  return SEASON_RULES.find((r) => r.months.includes(monthIdx)) ?? SEASON_RULES[3];
+}
+
+/** 계절별 대략적 일출·일몰 시각(시). 모델의 일중 활동 곡선과 별개로 툴팁 설명용 근사값 */
+function sunriseSunset(monthIdx: number): { rise: number; set: number } {
+  if (monthIdx === 11 || monthIdx <= 1) return { rise: 7.3, set: 17.6 };
+  if (monthIdx >= 4 && monthIdx <= 7) return { rise: 5.4, set: 19.4 };
+  return { rise: 6.1, set: 18.6 };
+}
+
+export function fmtHour(h: number): string {
+  const hh = Math.floor(h) % 24;
+  const mm = Math.round((h - Math.floor(h)) * 60);
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+export function describeTime(monthIdx: number, hour: number): TimeContext {
+  const season = seasonOf(monthIdx);
+  const { rise, set } = sunriseSunset(monthIdx);
+  let period: string;
+  let periodDesc: string;
+  if (hour < rise - 1) {
+    period = '심야';
+    periodDesc = '야간 이동·야간 활동 시간대';
+  } else if (hour < rise + 2) {
+    period = '일출 무렵';
+    periodDesc = '아침 이동·먹이활동 피크 시간대';
+  } else if (hour < 11) {
+    period = '오전';
+    periodDesc = '오전 활동 시간대';
+  } else if (hour < set - 2) {
+    period = '낮';
+    periodDesc = '한낮 — 조류 활동이 가장 적은 시간대';
+  } else if (hour < set + 1) {
+    period = '해질녘';
+    periodDesc = '저녁 이동·먹이활동 피크 시간대';
+  } else {
+    period = '밤';
+    periodDesc = '야간 이동·야간 활동 시간대';
+  }
+  const icon: '☀' | '☾' = hour >= rise && hour < set ? '☀' : '☾';
+  return {
+    icon,
+    season: season.label,
+    seasonNote: season.note,
+    period,
+    periodDesc,
+    title: `${MONTHS[monthIdx]} ${season.label} · ${icon} ${fmtHour(hour)} ${period} — ${periodDesc}`,
+    short: `${season.label} · ${period}`,
+  };
+}
+
+// ─────────────────────────── 히어로 한 줄 해설 ───────────────────────────
+
+const SCENARIO_NAME: Record<string, string> = {
+  none: '최소 절취',
+  ols: 'KDI 방식',
+  nodaesusan: '대수산봉만 제외',
+  custom: '사용자 선택',
+};
+
+export function scenarioLabel(presetKey: string, isNoDaesusan = false): string {
+  if (presetKey === 'custom' && isNoDaesusan) return SCENARIO_NAME.nodaesusan;
+  return SCENARIO_NAME[presetKey] ?? '사용자 선택';
+}
+
+/** 버드스트라이크 탭 히어로: 현재 월·시각·시나리오에 따라 달라지는 한 줄 해설 */
+export function heroLineBirds(monthIdx: number, hour: number, risk: RiskResult, scenarioName: string, monthVals: number[]): string {
+  const t = describeTime(monthIdx, hour);
+  const topSp = risk.bySpecies[0];
+  const topOp = risk.byOp[0];
+  const peak = monthVals.indexOf(Math.max(...monthVals));
+  const low = monthVals.indexOf(Math.min(...monthVals));
+  const seasonPart =
+    peak === monthIdx
+      ? `연중 가장 높은 달(최고 ${monthVals[peak].toFixed(1)}건)`
+      : low === monthIdx
+        ? `연중 가장 낮은 달(최저 ${monthVals[low].toFixed(1)}건)`
+        : `최고 ${monthVals[peak].toFixed(1)}건(${peak + 1}월)보다 낮음`;
+  return `${MONTHS[monthIdx]} ${fmtHour(hour)} ${t.short} — ${t.seasonNote}. ${seasonPart}. 위험의 ${Math.round(topSp.share * 100)}%가 ${topSp.name}, 구간별로는 ${topOp.label}에 집중됩니다. (${scenarioName})`;
+}
+
+/** 숨골·침수 탭 히어로: 월·강우량·매몰 가정에 따라 달라지는 한 줄 해설 */
+export function heroLineFlood(monthIdx: number, hour: number, mode: HiddenDrainMode, rainfallMm: number, sumgol: SumgolResult): string {
+  const t = describeTime(monthIdx, hour);
+  if (mode === 'buried' && sumgol.floodedAreaKm2 > 0.005) {
+    const wet = sumgol.zones.filter((z) => z.levelM != null && z.maxDepthM > 0.02).length;
+    return `${MONTHS[monthIdx]}(${t.season}) · 강우 ${rainfallMm}mm · 공항 건설(매몰) 가정 — 부지 안 숨골 ${sumgol.buriedCount}곳과 온평천 ${SUMGGOL_FACTS.streamKm}km가 사라져 저지대 ${wet}개 구역이 잠깁니다.`;
+  }
+  if (mode === 'buried') {
+    return `${MONTHS[monthIdx]}(${t.season}) · 강우 ${rainfallMm}mm — 매몰 가정이지만 계산된 침수 면적이 거의 없습니다.`;
+  }
+  return `${MONTHS[monthIdx]}(${t.season}) · 강우 ${rainfallMm}mm · 숨골·온평천 유지 가정 — 숨골이 빗물을 지하·바다로 빼내 지표 침수가 없습니다.`;
+}
+
+// ─────────────────────────── 상세 카드 (2단계) ───────────────────────────
+
+export type BadgeKind = 'real' | 'plan' | 'schematic' | 'model';
+export const BADGE_LABEL: Record<BadgeKind, string> = {
+  real: '실측·공개자료',
+  plan: '계획안',
+  schematic: '모식도·개념 위치',
+  model: '시뮬레이션 추정',
+};
+
+export interface InfoMetric {
+  label: string;
+  value: string;
+  note?: string;
+  tone?: '' | 'rose' | 'amber' | 'blue' | 'green';
+}
+
+export interface InfoBadge {
+  kind: BadgeKind;
+  note: string;
+}
+
+export interface InfoCardData {
+  id: string;
+  category: string;
+  title: string;
+  subtitle?: string;
+  /** 한 줄 요약 — 왜 중요한가 */
+  summary: string;
+  metrics: InfoMetric[];
+  badges: InfoBadge[];
+  extra?: string[];
+  action?: { label: string; kind: 'focusOreum' | 'view'; target: string };
+}
+
+export interface InfoContext {
+  scenario: ScenarioResult;
+  presetKey: string;
+  isNoDaesusan: boolean;
+  risk: RiskResult;
+  monthIdx: number;
+  hour: number;
+  sumgol: SumgolResult;
+  hiddenDrainMode: HiddenDrainMode;
+  rainfallMm: number;
+  presets: Record<'none' | 'ols', ScenarioResult>;
+  monthVals: number[];
+}
+
+const STATUS_TEXT: Record<string, string> = { cut: '절취', obstacle: '미절취 장애물', clear: '영향 없음' };
+
+function oreumCard(o: (typeof OREUMS)[number], st: OreumStat, ctx: InfoContext): InfoCardData {
+  const scenarioName = scenarioLabel(ctx.presetKey, ctx.isNoDaesusan);
+  const status = STATUS_TEXT[st.status] ?? st.status;
+  const noneStat = ctx.presets.none.stats.find((s) => s.id === o.id);
+  const olsStat = ctx.presets.ols.stats.find((s) => s.id === o.id);
+  const summary =
+    st.status === 'cut'
+      ? `${scenarioName}에서 정상부를 약 ${Math.round(st.cutDepthM)}m 깎아 OLS(장애물 제한표면)를 넘지 않게 만드는 오름입니다.`
+      : st.status === 'obstacle'
+        ? `최소 절취에서는 오름을 그대로 두어 OLS를 약 ${Math.round(st.remainingObstacleM)}m 넘는 장애물로 남습니다.`
+        : `${scenarioName}에서도 OLS 허용고도 아래에 있어 절취 대상에서 제외됩니다(단순화 OLS 기준).`;
+  const locationBadge: InfoBadge =
+    o.locationBasis === 'osm'
+      ? { kind: 'real', note: 'OpenStreetMap natural=peak 좌표' }
+      : o.locationBasis === 'dem'
+        ? { kind: 'model', note: 'SRTM DEM에서 확인한 봉우리 위치로 보정' }
+        : { kind: 'schematic', note: '공개 지도에서 위치 미확인 — 인근 실재 구릉에 모식 배치' };
+  return {
+    id: `oreum:${o.id}`,
+    category: '오름 · 절취 대상',
+    title: o.name,
+    subtitle: `${o.lat.toFixed(5)}°N, ${o.lon.toFixed(5)}°E · 활주로 기준점에서 약 ${Math.hypot(o.x, o.z).toFixed(1)}km`,
+    summary,
+    metrics: [
+      { label: ' 모델 해발', value: o.reportedPeak ? `${o.reportedPeak}m (보도)` : `${Math.round(st.modelPeakM)}m`, note: o.reportedPeak ? '보도된 해발' : '시뮬레이션 목표 해발(추정)' },
+      { label: '모델 절취 깊이', value: st.cutDepthM > 1 ? `${Math.round(st.cutDepthM)}m` : '0m', note: `보도된 절취량 ${o.reportedCut}m`, tone: st.cutDepthM > 1 ? 'rose' : '' },
+      { label: '절취 후 정상', value: `${Math.round(st.finalPeakM)}m`, note: `정상부 제거율 ${st.removedPct.toFixed(0)}%` },
+      { label: '절취 체적', value: formatVolume(st.cutVolumeM3), note: '권역 단위 계산값', tone: 'blue' },
+      { label: '잔존 OLS 저촉', value: st.remainingObstacleM > 1 ? `+${Math.round(st.remainingObstacleM)}m` : '없음', note: st.obstacleXZ ? '최대 초과 지점 기준' : '', tone: st.remainingObstacleM > 1 ? 'amber' : 'green' },
+      { label: '최소 절취 시', value: noneStat && noneStat.status === 'obstacle' ? `장애물 +${Math.round(noneStat.remainingObstacleM)}m` : '영향 없음', note: olsStat ? `KDI 방식: ${olsStat.status === 'cut' ? `절취 ${Math.round(olsStat.cutDepthM)}m` : STATUS_TEXT[olsStat.status]}` : '' },
+    ],
+    badges: [
+      locationBadge,
+      o.reportedPeak ? { kind: 'real', note: '해발·절취량은 공개 보도·KDI 용역 자료' } : { kind: 'model', note: '해발은 보도가 없어 시뮬레이션 목표값으로 사용' },
+      { kind: 'model', note: '절취 깊이·체적·제거율은 단순화 OLS와 DEM으로 계산한 추정값' },
+    ],
+    extra: [o.note],
+    action: { label: '3D에서 이 오름 확대', kind: 'focusOreum', target: o.id },
+  };
+}
+
+const HABITAT_INFO: Record<
+  string,
+  { category: string; title: string; subtitle: string; summary: string; species: BirdId[]; badges: InfoBadge[]; extra?: string }
+> = {
+  'habitat:hado': {
+    category: '철새 서식지',
+    title: '하도종달 철새도래지',
+    subtitle: '구좌읍 하도리~종달리 연안 · 제2공항 예정지 북쪽 약 10km',
+    summary:
+      '제주 동쪽 해안의 대표 철새 서식지입니다. 이 모델에서는 예정지 북쪽 해안과 북측 접근 구간이 가까워, 철새가 활주로로 접근하는 경로의 핵심 위험 요인으로 다뤄집니다.',
+    species: ['migrant', 'gull'],
+    badges: [
+      { kind: 'real', note: '하도·종달리 해안 위치(OpenStreetMap 좌표 기반)' },
+      { kind: 'schematic', note: '서식지 범위·강도(핫스폿)는 모식 배치 — 실제 조류 조사 경계가 아님' },
+      { kind: 'model', note: '머무는 새의 종·개체 수·계절 변동은 합성 가정' },
+    ],
+  },
+  'habitat:udo': {
+    category: '철새 서식지',
+    title: '우도 연안 서식지',
+    subtitle: '성산일출봉 동쪽 바다의 섬 주변 · 모식 위치',
+    summary: '우도 주변 해안과 갯바위는 갈매기류와 이동 철새가 쉬어 가는 곳으로 가정한 서식지입니다. 성산일출봉·하도종달과 함께 동부 해안의 위험 요인을 이룹니다.',
+    species: ['gull', 'migrant'],
+    badges: [
+      { kind: 'real', note: '우도 섬 위치·지형(SRTM DEM, 공개 지형정보)' },
+      { kind: 'schematic', note: '연안 서식지 범위·강도는 모식 배치' },
+      { kind: 'model', note: '머무는 새의 종·개체 수는 합성 가정' },
+    ],
+  },
+  'hotspot:gull-coast': {
+    category: '조류 핫스폿',
+    title: '연안 갈매기 취식지',
+    subtitle: '예정지 동쪽 해안 · 모식 위치',
+    summary: '활주로 동쪽 연안에서 갈매기류가 먹이를 찾는다고 가정한 핫스폿입니다. 활주로와 가까워 갈매기류 위험의 중심이 됩니다.',
+    species: ['gull'],
+    badges: [
+      { kind: 'real', note: '해안선·지형은 SRTM DEM 실측' },
+      { kind: 'schematic', note: '취식지 위치·범위는 모식 배치' },
+      { kind: 'model', note: '개체 수·활동 시각은 합성 가정' },
+    ],
+  },
+  'hotspot:wetland': {
+    category: '조류 핫스폿',
+    title: '하천·농경지 저습지',
+    subtitle: '예정지 남쪽 · 모식 위치',
+    summary: '예정지 남쪽 하천과 농경지의 저습지로, 도요·물떼새·오리류 같은 이동 철새가 쉬어 가는 곳으로 가정했습니다. 남측 접근 구간과 가깝습니다.',
+    species: ['migrant', 'resident'],
+    badges: [
+      { kind: 'real', note: '지형·하천 주변 지형은 SRTM DEM 실측' },
+      { kind: 'schematic', note: '저습지 위치·범위는 모식 배치' },
+      { kind: 'model', note: '개체 수·계절 변동은 합성 가정' },
+    ],
+  },
+  'hotspot:farm': {
+    category: '조류 핫스폿',
+    title: '종달·성산 연안 농경지',
+    subtitle: '하도종달과 성산일출봉 사이 · 모식 위치',
+    summary: '하도종달 철새도래지와 성산일출봉 사이 농경지로, 철새가 이동 중 들르는 완충 서식지로 가정했습니다.',
+    species: ['migrant'],
+    badges: [
+      { kind: 'real', note: '지형은 SRTM DEM 실측' },
+      { kind: 'schematic', note: '서식지 위치·범위는 모식 배치' },
+      { kind: 'model', note: '개체 수·계절 변동은 합성 가정' },
+    ],
+  },
+};
+
+function habitatCard(id: string, ctx: InfoContext): InfoCardData | null {
+  const info = HABITAT_INFO[id];
+  if (!info) return null;
+  const spot = (Object.keys(BIRD_HOTSPOTS) as BirdId[]).flatMap((sp) => BIRD_HOTSPOTS[sp]).find((h) => h.infoId === id);
+  const sitePos = { x: 0, z: 0 };
+  const distKm = spot ? Math.hypot(spot.x - sitePos.x, spot.z - sitePos.z) : null;
+  const spShares = riskSharesFor(ctx.risk, info.species);
+  const seasonIdx = ctx.monthIdx;
+  const seasonNotes = info.species
+    .map((sp) => {
+      const def = BIRD_SPECIES.find((s) => s.id === sp);
+      if (!def) return '';
+      return `${def.name} ${MONTHS[seasonIdx]} 도래 지수 ${def.season[seasonIdx].toFixed(2)}`;
+    })
+    .filter(Boolean);
+  return {
+    id,
+    category: info.category,
+    title: info.title,
+    subtitle: info.subtitle,
+    summary: info.summary,
+    metrics: [
+      { label: '예정지(ARP)까지 거리', value: distKm != null ? `약 ${distKm.toFixed(1)}km` : '—', note: '모의 좌표 기준 직선거리' },
+      ...spShares.map((s) => ({ label: `${s.name} 위험 비중`, value: `${s.share}%`, note: `${MONTHS[ctx.monthIdx]} ${fmtHour(ctx.hour)} 기준`, tone: 'amber' as const })),
+      { label: '현재 월 도래 지수', value: seasonNotes[0] ? seasonNotes[0].replace(/^.*도래 지수 /, '') : '—', note: seasonNotes.join(' · ') },
+    ],
+    badges: info.badges,
+    extra: [
+      '지도에서는 점선 배지가 붙은 라벨(서식지·핫스폿)이 모두 모식 위치입니다. 범례의 "지도 기호 읽는 법"에서 원형 파형·붉은 새의 의미를 확인할 수 있습니다.',
+      ...(info.extra ?? []),
+    ],
+  };
+}
+
+function riskSharesFor(risk: RiskResult, species: BirdId[]): { name: string; share: number }[] {
+  return risk.bySpecies
+    .filter((s) => species.includes(s.id as BirdId) && s.share > 0.0005)
+    .map((s) => ({ name: s.name, share: Math.round(s.share * 1000) / 10 }));
+}
+
+function airportCard(ctx: InfoContext): InfoCardData {
+  const scenarioName = scenarioLabel(ctx.presetKey, ctx.isNoDaesusan);
+  const buried = ctx.hiddenDrainMode === 'buried' ? ctx.sumgol.buriedCount : 0;
+  return {
+    id: 'airport2',
+    category: '공항 예정지',
+    title: '제주 제2공항 예정지 (계획)',
+    subtitle: `${SITE.location}`,
+    summary:
+      '성산읍 온평리·신산리·난산리·수산리·고성리 일원에 활주로 01/19(3,200m)와 표고 54m 부지를 계획한 곳입니다. 이 시뮬레이터의 모든 위험 계산(오름 절취·버드스트라이크·숨골 침수)이 이 지점을 기준으로 이뤄집니다.',
+    metrics: [
+      { label: '활주로', value: `${SITE.runway.designator} · ${SITE.runway.lengthM.toLocaleString()}m × ${SITE.runway.widthM}m`, note: '계획안(보도)' },
+      { label: '표고 · 부지', value: `${SITE.aerodromeElevationM}m · 약 ${SITE.siteAreaKm2}㎢`, note: '계획안(보도)' },
+      { label: '현재 절취 시나리오', value: scenarioName, note: `총 절취 ${formatVolume(ctx.scenario.totalCutM3)} · 부지 ${formatVolume(ctx.scenario.footprintCutM3)}` },
+      { label: '매몰되는 숨골(대표)', value: `${buried} / ${SUMGGOL_POINTS.length}곳`, note: '부지 안 모식 지점 기준', tone: buried ? 'rose' : 'green' },
+      { label: '침수 면적(현재 조건)', value: `${ctx.sumgol.floodedAreaKm2.toFixed(2)}㎢`, note: `강우 ${ctx.rainfallMm}mm · 최대 수심 ${ctx.sumgol.maxDepthM.toFixed(1)}m`, tone: ctx.sumgol.floodedAreaKm2 > 0.005 ? 'blue' : 'green' },
+      { label: '현재 버드스트라이크', value: `${ctx.risk.expectedPer10k.toFixed(1)}건 / 만기 1만 회`, note: `${MONTHS[ctx.monthIdx]} ${fmtHour(ctx.hour)} 기준`, tone: 'amber' },
+    ],
+    badges: [
+      { kind: 'plan', note: '활주로 제원·표고·부지 면적은 기본계획·보도 자료' },
+      { kind: 'model', note: '활주로 기준점(ARP) 위치는 보도로 역산한 추정값(33.415°N, 126.8785°E)' },
+      { kind: 'schematic', note: '숨골·온평천·비행경로·OLS는 단순화한 모식 모델' },
+    ],
+    extra: ['예정지 주변에는 은월봉·대왕산·낭끼오름·대수산봉·독자봉·통오름 등 오름 10곳이 검토 대상이며, 단순화 OLS에서 실제 절취가 필요한 곳은 9곳(은월봉 제외)입니다.'],
+    action: { label: '예정지 전체 시점으로 보기', kind: 'view', target: 'overview' },
+  };
+}
+
+function floodZoneCard(id: string, ctx: InfoContext): InfoCardData | null {
+  const z = ctx.sumgol.zones.find((x) => x.id === id);
+  const def = FLOOD_ZONES.find((d) => d.id === id);
+  if (!z || !def) return null;
+  const wet = z.levelM != null && z.maxDepthM > 0.02;
+  return {
+    id: `zone:${id}`,
+    category: '침수 구역 (모식)',
+    title: `${z.name} 침수 구역`,
+    subtitle: `구역 중심 (${z.x.toFixed(2)}, ${z.z.toFixed(2)})km · 반경 약 ${def.radiusKm}km 가정`,
+    summary: wet
+      ? `${z.name} 저지대는 부지·서쪽 고지에서 흘러든 빗물이 모이는 곳으로 가정한 구역입니다. 현재 조건에서 최대 ${z.maxDepthM.toFixed(1)}m까지 고입니다.`
+      : `${z.name} 저지대는 물이 고일 수 있는 구역으로 가정한 곳이지만, 현재 조건에서는 침수가 계산되지 않았습니다.`,
+    metrics: [
+      { label: '침수 면적', value: wet ? `${z.floodedAreaKm2.toFixed(2)}㎢` : '0.00㎢', note: `구역 내 지형이 수위보다 낮은 셀 면적`, tone: wet ? 'blue' : 'green' },
+      { label: '최대 수심', value: wet ? `${z.maxDepthM.toFixed(1)}m` : '0m', note: '그릇(bathtub) 모델 계산값', tone: wet ? 'amber' : '' },
+      { label: '수위', value: wet ? `해발 ${z.levelM!.toFixed(1)}m` : '—', note: `구역 최저 지형 해발 ${z.minM.toFixed(1)}m` },
+      { label: '고인 물', value: formatVolume(z.volumeM3), note: `유출량의 ${Math.round(def.weight * 100)}% 배분` },
+    ],
+    badges: [
+      { kind: 'model', note: '수위·면적·수심은 유출계수·배분 비율을 가정한 그릇 모델 계산값' },
+      { kind: 'schematic', note: '구역 위치·원형 경계·배분 비율(45/30/25%)은 모식값' },
+      { kind: 'real', note: '구역 내 지형 고도는 SRTM 30m 실측 DEM' },
+    ],
+    extra: [
+      FLOOD_ASSUMPTIONS.note,
+      '실제 지하수위·하천 유량·조위(바닷물)·배수시설은 반영하지 않았으므로 실제 침수 범위·수심 예측이 아닙니다.',
+    ],
+  };
+}
+
+function monthCard(monthIdx: number, ctx: InfoContext): InfoCardData {
+  const season = seasonOf(monthIdx);
+  const sp = BIRD_SPECIES.map((s) => ({ name: s.name, idx: s.season[monthIdx] })).sort((a, b) => b.idx - a.idx);
+  const peak = ctx.monthVals.indexOf(Math.max(...ctx.monthVals));
+  const low = ctx.monthVals.indexOf(Math.min(...ctx.monthVals));
+  const curName = scenarioLabel(ctx.presetKey, ctx.isNoDaesusan);
+  return {
+    id: `month:${monthIdx}`,
+    category: '월별 위험 · 막대',
+    title: `${MONTHS[monthIdx]} — ${season.label}`,
+    subtitle: `현재 시각 ${fmtHour(ctx.hour)} 기준 · 만기 10,000회당 기대 충돌 건수`,
+    summary: `${MONTHS[monthIdx]}은 ${season.label}입니다. ${season.note}. 이 달의 도래 지수가 가장 높은 종군은 ${sp[0].name}(${sp[0].idx.toFixed(2)})입니다.`,
+    metrics: [
+      { label: '현재 시나리오', value: `${ctx.monthVals[monthIdx].toFixed(1)}건`, note: curName, tone: 'amber' },
+      { label: '연중 최고', value: `${peak + 1}월 ${ctx.monthVals[peak].toFixed(1)}건`, note: '현재 시나리오 기준' },
+      { label: '연중 최저', value: `${low + 1}월 ${ctx.monthVals[low].toFixed(1)}건`, note: '현재 시나리오 기준' },
+      { label: '종군별 도래 지수', value: `${sp[0].idx.toFixed(2)} / ${sp[1].idx.toFixed(2)}`, note: `${sp[0].name} / ${sp[1].name} (높은 순)` },
+    ],
+    badges: [
+      { kind: 'model', note: '계절 도래 지수·일중 활동·고도분포는 합성 가정' },
+      { kind: 'real', note: '지형·해안선은 SRTM DEM 실측' },
+      { kind: 'model', note: '연평균 4.0건/만기 보정 K값에 따라 절대값이 달라짐' },
+    ],
+    extra: ['막대를 누르면 그 달로 이동하며, 12개 막대 모두 지금 선택한 시각(시간대) 기준으로 계산됩니다. 시각을 바꾸면 모든 막대가 다시 계산됩니다.'],
+  };
+}
+
+function scenarioCard(key: string, ctx: InfoContext): InfoCardData {
+  const none = ctx.presets.none;
+  const ols = ctx.presets.ols;
+  const olsCut = ols.stats.filter((s) => s.status === 'cut').length;
+  const olsClear = ols.stats.filter((s) => s.status === 'clear').map((s) => s.name);
+  const isCurrent = (k: string) =>
+    (k === 'none' && ctx.presetKey === 'none') ||
+    (k === 'ols' && ctx.presetKey === 'ols' && !ctx.isNoDaesusan) ||
+    (k === 'nodaesusan' && ctx.presetKey === 'custom' && ctx.isNoDaesusan) ||
+    (k === 'custom' && ctx.presetKey === 'custom' && !ctx.isNoDaesusan);
+  const titleMap: Record<string, string> = {
+    none: '최소 절취 — 오름은 그대로',
+    ols: 'KDI 방식 — OLS 초과 오름 절취',
+    nodaesusan: '대수산봉만 제외 (9곳)',
+    custom: '사용자 선택 시나리오',
+  };
+  const summaryMap: Record<string, string> = {
+    none: '공항 부지만 54m로 정지하고 오름은 손대지 않는 기준선입니다. OLS를 넘는 오름은 "미절취 장애물"로 남아 위험·경관 논쟁의 출발점이 됩니다.',
+    ols: `KDI 예비타당성조사에서 제시된 방식으로, OLS를 넘는 오름의 정상부를 허용고도까지 깎는다고 가정합니다. 검토 대상 10곳 중 실제 절취가 필요한 곳은 ${olsCut}곳이며 ${olsClear.join(', ')}은(는) 허용고도 아래라 제외됩니다.`,
+    nodaesusan: '2025년 환경영향평가 협의회에서 용역진이 대수산봉을 절취하지 않겠다고 답한 보도를 반영한 변형입니다. 나머지 9곳은 KDI 방식과 같이 절취합니다.',
+    custom: '오른쪽 "절취 대상 오름" 목록에서 오름별로 절취 여부를 켜고 끈 사용자 정의 시나리오입니다. 절취량·위험도·침수는 이 선택에 맞춰 실시간으로 다시 계산됩니다.',
+  };
+  return {
+    id: `scenario:${key}`,
+    category: '절취 시나리오',
+    title: titleMap[key] ?? '시나리오',
+    subtitle: isCurrent(key) ? '현재 선택된 시나리오' : '다른 시나리오와 비교해 보세요',
+    summary: summaryMap[key] ?? '',
+    metrics: [
+      { label: '절취 오름', value: key === 'none' ? '0곳' : key === 'ols' ? `${olsCut}곳 (검토 10곳 중)` : `${(key === 'none' ? none : ols).stats.filter((s) => s.status === 'cut').length}곳`, note: key === 'ols' ? `제외: ${olsClear.join(', ')}` : '' },
+      { label: '총 절취량', value: formatVolume(key === 'none' ? none.totalCutM3 : ols.totalCutM3), note: key === 'none' ? '부지만 정지' : `부지 ${formatVolume(ols.footprintCutM3)} + 오름 ${formatVolume(ols.oreumCutM3)}` },
+      { label: '성토량', value: formatVolume((key === 'none' ? none : ols).totalFillM3), note: '부지 내를 54m로 정지' },
+      { label: '잔존 OLS 저촉', value: `${(key === 'none' ? none : ols).obstacleCount}곳`, note: (key === 'none' ? none : ols).obstacleCount ? `최대 +${Math.round((key === 'none' ? none : ols).maxRemainingObstacleM)}m` : '명명 오름 저촉 없음', tone: (key === 'none' ? none : ols).obstacleCount ? 'amber' : 'green' },
+    ],
+    badges: [
+      { kind: 'real', note: '오름별 절취량 40~100m는 KDI 용역·보도 자료' },
+      { kind: 'plan', note: '부지 54m 정지·활주로 제원은 계획안' },
+      { kind: 'model', note: '총 절취량·체적·잔존 저촉은 단순화 OLS·DEM 기반 계산값' },
+    ],
+    extra: [
+      '이 모델에서 오름 절취 여부는 버드스트라이크 기대 충돌 건수를 거의 바꾸지 않지만, 절취량·지형 변화·소음·경관 논의의 핵심입니다.',
+      olsClear.length ? `KDI 방식은 10곳 모두를 깎는 것이 아니라, OLS를 넘는 ${olsCut}곳만 절취합니다. ${olsClear.join(', ')}은(는) 멀리 떨어져 단순화 OLS 허용고도 아래에 있습니다.` : '',
+    ].filter(Boolean),
+  };
+}
+
+export function buildInfoCard(id: string | null, ctx: InfoContext): InfoCardData | null {
+  if (!id) return null;
+  if (id.startsWith('oreum:')) {
+    const oid = id.slice(6);
+    const o = OREUMS.find((x) => x.id === oid);
+    const st = ctx.scenario.stats.find((s) => s.id === oid);
+    return o && st ? oreumCard(o, st, ctx) : null;
+  }
+  if (id.startsWith('habitat:') || id.startsWith('hotspot:')) return habitatCard(id, ctx);
+  if (id === 'airport2') return airportCard(ctx);
+  if (id.startsWith('zone:')) return floodZoneCard(id.slice(5), ctx);
+  if (id.startsWith('month:')) return monthCard(Number(id.slice(6)), ctx);
+  if (id.startsWith('scenario:')) return scenarioCard(id.slice(9), ctx);
+  if (id.startsWith('landmark:')) {
+    const lid = id.slice(9);
+    const lm = LANDMARKS.find((l) => l.id === lid);
+    if (!lm) return null;
+    const real = lid === 'seongsan';
+    const udo = lid === 'udo';
+    const jeju = JEJU_ISLAND.sites.find((s) => (udo ? s.id === 'udo' : s.id === 'seongsan'));
+    return {
+      id,
+      category: '주변 지형지물',
+      title: lm.name,
+      subtitle: `${lm.lat.toFixed(5)}°N, ${lm.lon.toFixed(5)}°E · 모델 해발 ${lm.heightM}m`,
+      summary: udo
+        ? '성산일출봉 동쪽 바다의 섬 우도입니다. 상세 모드에서는 실제 SRTM 지형 위에 최고점을 보정해 표현하고, 연안 서식지(모식)로 조류 위험에도 반영합니다.'
+        : '성산일출봉은 해발 약 182m의 응회구(화산재가 쌓여 만들어진 언덕)로 유네스코 세계자연유산입니다. 상세 모드에서는 예정지 동쪽 지형으로, 전도 모드에서는 실제 좌표 마커로 표시합니다.',
+      metrics: [
+        { label: '해발', value: `${lm.heightM}m`, note: '공개 해발(우도는 최고점 약 86m)' },
+        { label: '예정지와 거리', value: `${Math.hypot(lm.x, lm.z).toFixed(1)}km`, note: '활주로 기준점(추정) 기준' },
+        { label: '모델 내 역할', value: udo ? '연안 서식지(모식)' : '지형 표지 · 연안 핫스폿 인근', note: '조류 서식지는 별도 모식 배치' },
+      ],
+      badges: [
+        { kind: 'real', note: '위치(OpenStreetMap)·지형(SRTM DEM)·해발(공개 자료)' },
+        { kind: 'schematic', note: '모델의 봉우리 높이 보정·서식지 범위는 모식' },
+      ],
+      extra: [lm.note, jeju?.desc ?? ''].filter(Boolean),
+    };
+  }
+  return null;
+}
+
+// ─────────────────────────── 3단계 해설 드로어 콘텐츠 ───────────────────────────
+
+export const READ_GUIDE = {
+  questions: [
+    {
+      q: '1. 오름을 깎으면 무엇이 달라지나?',
+      a: 'KDI 방식은 OLS(장애물 제한표면)를 넘는 오름 9곳의 정상부를 깎습니다(은월봉은 허용고도 아래라 제외). 절취량은 약 3.35억㎥으로 늘지만, 이 모델에서는 버드스트라이크 기대 충돌 건수가 거의 달라지지 않습니다. 절취의 핵심 쟁점은 안전이 아니라 지형 훼손·절취량·경관입니다.',
+    },
+    {
+      q: '2. 새는 왜 위험하고, 어디서 오나?',
+      a: '예정지 북쪽 해안의 하도종달 철새도래지와 우도·성산 연안이 주요 서식지(모식)입니다. 봄·가을 이동 시기와 겨울철, 해 뜨고 질 무렵에 활동이 늘며, 이 모델에서는 기대 충돌의 대부분이 철새와 북측 접근·출발 구간에서 나옵니다.',
+    },
+    {
+      q: '3. 숨골이 사라지면 정말 물난리가 나나?',
+      a: '숨골은 용암동굴 천장의 구멍으로 빗물이 지하로 흘러드는 입구입니다. 보도에 따르면 예정지 숨골은 8곳(평가 초안) → 69곳(2019 조사) → 150여 곳(2023 KBS)으로 늘었고, 온평천 2km와 저류지 5곳도 사라질 수 있습니다. 이 시뮬레이터는 "숨골이 막히면 빗물이 저지대에 고인다"는 우려를 그릇(bathtub) 모식으로 시각화한 것이며 실제 수문 예측이 아닙니다.',
+    },
+  ],
+  howto: [
+    '상단 "분석 주제"에서 버드스트라이크와 숨골·침수를 오가며 봅니다. 두 모델은 한 번에 하나만 표시됩니다.',
+    '3D 지도를 드래그해 돌리고, 스크롤·핀치로 확대·축소합니다. 오름·서식지·공항 라벨을 클릭하면 상세 카드가 열립니다.',
+    '하단 타임라인에서 월·시각을 바꾸면 위험도·차트·해설이 함께 갱신됩니다. 숨골·침수 탭에서는 왼쪽 "설정"의 강우량·매몰 가정을 바꿔 보세요.',
+    '오른쪽 "해설 · 근거" 버튼(또는 이 창)에서 시나리오 비교·원리·데이터 한계·용어집을 확인할 수 있습니다.',
+  ],
+};
+
+export const PRINCIPLES: Record<'birds' | 'flood', { title: string; lead: string; blocks: { heading: string; body: string }[] }> = {
+  birds: {
+    title: '버드스트라이크 — 왜 제주 동쪽 해안이 문제인가',
+    lead: '공항 주변을 나는 새는 엔진 흡입·조종사 조종 상실·기체 손상의 원인이 됩니다. 이 모델은 "어떤 새가, 언제, 어느 고도에서, 어느 비행 구간에 많은가"를 곱해 기대 충돌 건수를 추정합니다.',
+    blocks: [
+      {
+        heading: '왜 하도종달인가',
+        body: '하도리~종달리 연안은 제주 동쪽의 대표 철새 서식지로, 제2공항 예정지 북쪽 약 10km에 있습니다. 예정지 북측 접근·출발 구간이 이 해안을 향하기 때문에, 이동 시기와 새벽·저녁에 이 구간의 위험이 커진다고 가정합니다. 우도·성산 연안과 예정지 남쪽 저습지는 갈매기·텃새·철새가 머무는 주변 서식지(모식)로 두었습니다.',
+      },
+      {
+        heading: '계절과 시각이 만드는 차이',
+        body: '철새는 봄(3~5월)·가을(9~11월) 이동 시기와 겨울철에 늘고 여름에 줄어듭니다(도래 지수, 가정). 갈매기류는 겨울철, 맹금류는 주간, 철새·텃새는 새벽과 해질녘에 활동이 많다고 가정했습니다. 그래서 같은 장소라도 10월 07:00와 7월 12:00의 기대 충돌 건수가 크게 달라집니다.',
+      },
+      {
+        heading: '수치를 읽는 법',
+        body: '"만기 10,000회당 기대 충돌 건수"는 이 모델의 가정(핫스폿·도래 지수·고도 분포·충돌 단면적 등) 아래에서 10,000회 이착륙을 반복했을 때의 평균값입니다. 포아송 90% 구간은 표본 변동만 반영하며, 모델 가정의 불확실성은 포함하지 않습니다. 절대값보다 시나리오·계절·시간대 간 상대 비교로 읽어야 합니다.',
+      },
+      {
+        heading: '오름 절취와의 관계',
+        body: '이 모델에서는 오름 정상부 절취가 텃새·철새 유인을 조금 높이고 맹금류 이용도를 낮추는 효과를 서로 상쇄해, KDI 방식과 최소 절취의 기대 충돌 건수 차이가 거의 0에 가깝게 나옵니다. 절취 여부가 조류 위험에 미치는 영향은 가정에 따라 달라질 수 있습니다.',
+      },
+    ],
+  },
+  flood: {
+    title: '숨골·침수 — 용암동굴의 구멍이 빗물 배수구다',
+    lead: '숨골은 용암동굴 천장에 생긴 구멍으로, 제주 지표의 빗물이 땅속으로 스며들어 지하수·바다로 빠지는 통로입니다. 공항 부지를 조성하면 이 통로와 온평천이 막히거나 사라질 수 있다는 우려가 제기됩니다.',
+    blocks: [
+      {
+        heading: '보도로 확인된 사실',
+        body: `전략환경영향평가 초안에는 예정지 숨골이 ${SUMGGOL_FACTS.eiaCount}곳으로 적혔지만, 2019년 주민·환경단체 한 달 조사에서 ${SUMGGOL_FACTS.survey2019}곳이 발견됐고, 2023년 KBS 보도에서는 ${SUMGGOL_FACTS.reported2023}여 곳으로 늘었습니다. 같은 보도는 부지 안 온평천 ${SUMGGOL_FACTS.streamKm}km와 저류지 ${SUMGGOL_FACTS.reservoirs}곳이 사라질 수 있다고 전했으며, 전문가 자문의견서는 빗물 흡수 면적 감소로 침수 피해가 커질 것으로 진단했습니다. 수산리·난산리는 자연재해위험지구로 지정돼 있고, 2017년 7월 시간당 50mm 폭우로 성산읍이 침수된 사례가 있습니다.`,
+      },
+      {
+        heading: '이 시뮬레이터의 계산 방식',
+        body: `부지 안 대표 숨골 ${SUMGGOL_POINTS.filter((p) => p.inside).length}곳과 온평천이 사라진다고 가정하면, 강우량(mm) × (부지 면적 × 유출계수 ${FLOOD_ASSUMPTIONS.footprintRunoff} + 서쪽 고지 유효 유출 면적 ${FLOOD_ASSUMPTIONS.upstreamEffectiveKm2}km²)만큼의 빗물이 표면으로 흐른다고 봅니다. 이 물을 온평리·신산리·수산리 남부 저지대 3개 구역에 45/30/25%로 나눠, 구역을 물이 빠져나가지 않는 "그릇"으로 보고 낮은 곳부터 채워 수위·침수 면적·최대 수심을 구합니다.`,
+      },
+      {
+        heading: '수치를 읽는 법',
+        body: '여기서 나오는 침수 면적·수심은 실제 수문·지하수·하천 유량·조위·배수시설을 계산한 예측값이 아니며, 숨골 위치·온평천 선형·구역 경계·유출계수·배분 비율이 모두 가정입니다. "숨골이 사라지면 빗물이 저지대에 고인다"는 우려의 크기를 조건별로 비교해 보기 위한 모식(개념) 모델로만 사용해야 합니다. 강우량은 시간당 강도가 아닌 총량(mm) 기준입니다.',
+      },
+    ],
+  },
+};
+
+export const GLOSSARY: { term: string; desc: string }[] = [
+  { term: '절취 (절토)', desc: '산이나 언덕의 흙·암석을 깎아내어 높이를 낮추는 공사입니다. 반대로 낮은 곳을 메우는 것은 성토라고 합니다.' },
+  { term: '오름', desc: '제주도의 화산 활동으로 만들어진 기생 화산(작은 화산체)입니다. 이 시뮬레이터에서는 예정지 주변 검토 대상 10곳을 다룹니다.' },
+  { term: 'OLS (장애물 제한표면)', desc: '항공기가 안전하게 이착륙하도록 활주로 주변에 허용되는 높이의 한계면입니다. 수평표면(반경 4km·99m)과 원추표면·접근표면을 단순화해 모델링했습니다.' },
+  { term: 'ARP (활주로 기준점)', desc: '공항의 위치를 나타내는 기준 좌표입니다. 이 시뮬레이터의 ARP는 공개 보도와 지명 좌표로 역산한 추정 위치입니다.' },
+  { term: '버드스트라이크', desc: '비행기와 새가 충돌하는 사고입니다. 엔진 흡입, 조종사 조종 상실, 기체 손상을 일으킬 수 있습니다.' },
+  { term: '철새도래지', desc: '철새가 계절에 따라 이동하며 머무는 곳입니다. 하도종달 철새도래지는 제주 동쪽 해안의 대표 서식지입니다.' },
+  { term: '핫스폿 (조류 서식지)', desc: '새가 많이 모이는 지점을 모델에서 근사한 것입니다. 위치·범위·강도는 실제 조사가 아닌 모식 배치입니다.' },
+  { term: '숨골', desc: '용암동굴 천장에 구멍이 생겨 빗물이 지하로 흘러드는 입구입니다. 제주 지표수의 중요한 배수 통로입니다.' },
+  { term: '온평천', desc: '예정지 부지를 지나 동쪽 바다로 흐르는 하천입니다(모식 선형). 매몰 시나리오에서는 사라진다고 가정합니다.' },
+  { term: '모식도 · 모식 위치', desc: '실제 조사·측량이 아니라 개념을 설명하기 위해 약속한 위치·범위·선형입니다. 지도에서 점선 배지(모식)로 구분합니다.' },
+  { term: '그릇(bathtub) 모델', desc: '구역을 물이 빠져나가지 않는 그릇으로 보고, 낮은 지형부터 채워 수위와 침수 면적을 구하는 단순 계산 방식입니다.' },
+  { term: '포아송 90% 구간', desc: '같은 조건에서 10,000회 이착륙을 반복했을 때 기대 충돌 건수가 들어갈 법한 90% 범위입니다. 모델 가정의 불확실성은 담고 있지 않습니다.' },
+  { term: '만기 10,000회당 기대 충돌', desc: '이착륙 10,000회당 평균적으로 몇 건의 충돌이 날 것으로 계산되는지를 나타내는 이 모델의 위험 지표입니다.' },
+  { term: '실측 · 추정 · 가정', desc: '실측·공개자료(지형·좌표·보도), 계획안(활주로·표고), 모식도(위치·범위 약속), 시뮬레이션 추정(모델 계산값)으로 구분합니다.' },
+];
+
+export const DATA_LIMITS: { heading: string; items: string[] }[] = [
+  {
+    heading: '실측 · 공개자료 (그대로 믿을 수 있는 것)',
+    items: [
+      '지형 고도: SRTM 30m DEM (상세 24×24km 0.003°, 전도 96×96km 0.01°) — NASA/USGS, OpenTopoData 경유',
+      '지명·해안 위치: OpenStreetMap 좌표(오름 7곳 natural=peak, 마을, 혼인지, 성산일출봉, 우도, 공항 등)',
+      '보도·공개 자료: 활주로 01/19 3,200m·표고 54m·부지 약 5.51㎢, 오름별 절취량 40~100m(KDI 용역·보도), 숨골 8→69→150여 곳·저류지 5곳·온평천 2km(KBS 2019·2023)',
+    ],
+  },
+  {
+    heading: '계획안 (바뀔 수 있는 것)',
+    items: ['활주로 제원·표고·부지 면적·위치 개요는 기본계획·보도 기준이며 확정 설계 도면이 아닙니다.'],
+  },
+  {
+    heading: '모식도 · 개념 위치 (약속한 것)',
+    items: [
+      '활주로 기준점(ARP 33.415°N, 126.8785°E)은 보도·지명으로 역산한 추정 위치입니다.',
+      '후곡악·유건에오름 위치, 숨골 14개 대표 지점, 온평천 선형, 침수 구역 3곳, 조류 핫스폿·서식지 범위',
+      'OLS(수평표면 99m·반경 4km, 원추·접근표면)와 비행경로는 실제 설계·절차가 아닌 단순화 모델입니다.',
+    ],
+  },
+  {
+    heading: '시뮬레이션 추정 (가정에 따라 달라지는 것)',
+    items: [
+      '버드스트라이크: 종·계절·일중·고도분포, 핫스폿 강도, 충돌 단면적, 연평균 4.0건/만기 보정 K값',
+      '숨골 침수: 부지 유출계수 0.7, 서쪽 고지 유효 유출 면적 1.2km², 구역 배분 45/30/25%, 지하수·하천 유량·조위·배수시설 미반영',
+      '절취 깊이·체적·정상부 제거율은 단순화 OLS와 DEM으로 계산한 값이며, 실제 토목 설계와 다릅니다.',
+    ],
+  },
+  {
+    heading: '해석 시 주의점',
+    items: [
+      '모든 수치는 절대적 예측이 아니라 시나리오·계절·시간대 간 상대 비교용입니다.',
+      '지도 위 점선 배지(모식)가 붙은 라벨과 원형 파형·붉은 새 강조는 모식·연출이며 실제 조사 결과가 아닙니다.',
+      '정책적 결론을 내리기 전에 원문 보도·환경영향평가서·전문가 검토를 함께 확인하세요. 이 도구는 특정 입장을 지지하지 않습니다.',
+    ],
+  },
+];

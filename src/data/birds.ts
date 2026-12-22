@@ -12,7 +12,10 @@ export interface Hotspot {
   sx: number;
   sz: number;
   amp: number;
+  /** 지도 라벨(주요 핫스폿만). '(모식)' 같은 반복 문구는 붙이지 않고 라벨 배지로 구분한다. */
   label?: string;
+  /** 클릭 시 상세 카드(InfoDrawer)를 여는 id — content/explain.ts의 HABITAT_INFO 키와 연결 */
+  infoId?: string;
 }
 
 export interface BirdSpecies {
@@ -120,7 +123,7 @@ export const BIRD_BY_ID: Record<BirdId, BirdSpecies> = Object.fromEntries(
  */
 export const BIRD_HOTSPOTS: Record<BirdId, Hotspot[]> = {
   gull: [
-    { x: 3.25, z: -1.9, sx: 0.5, sz: 0.9, amp: 1.0, label: '연안 갈매기 취식지(모식도)' },
+    { x: 3.25, z: -1.9, sx: 0.5, sz: 0.9, amp: 1.0, label: '연안 갈매기 취식지', infoId: 'hotspot:gull-coast' },
     { x: 3.0, z: 1.1, sx: 0.5, sz: 1.2, amp: 0.8 },
     { x: 3.9, z: 4.0, sx: 0.9, sz: 1.0, amp: 0.5 },
     { x: 4.7, z: -3.2, sx: 0.8, sz: 1.1, amp: 0.45 },
@@ -130,16 +133,17 @@ export const BIRD_HOTSPOTS: Record<BirdId, Hotspot[]> = {
     { x: 7.6, z: -9.7, sx: 0.5, sz: 0.7, amp: 0.6 },
   ],
   migrant: [
-    { x: 0.55, z: 2.75, sx: 0.65, sz: 0.65, amp: 0.85, label: '하천·농경지 저습지(모식도)' },
+    { x: 0.55, z: 2.75, sx: 0.65, sz: 0.65, amp: 0.85, label: '하천·농경지 저습지', infoId: 'hotspot:wetland' },
     { x: 1.55, z: 2.35, sx: 0.5, sz: 0.55, amp: 0.55 },
     { x: 0.1, z: -2.95, sx: 0.7, sz: 0.75, amp: 0.65 },
     { x: 2.2, z: 0.6, sx: 0.45, sz: 1.2, amp: 0.5 },
     { x: -2.4, z: 3.6, sx: 0.9, sz: 0.7, amp: 0.35 },
     // 동부 해안 철새 서식지: 하도종달 철새도래지, 성산 연안, 우도 연안
-    { x: 2.65, z: -9.65, sx: 0.55, sz: 0.75, amp: 1.15, label: '하도종달 철새도래지(모식)' },
-    { x: 2.45, z: -7.85, sx: 0.5, sz: 0.6, amp: 0.7 },
+    // 하도종달 철새도래지는 PLACES의 서식지 라벨(단일 라벨)과 같은 지점이므로 여기서는 라벨을 붙이지 않는다
+    { x: 2.646, z: -9.728, sx: 0.55, sz: 0.75, amp: 1.15, infoId: 'habitat:hado' },
+    { x: 2.45, z: -7.85, sx: 0.5, sz: 0.6, amp: 0.7, infoId: 'hotspot:farm' },
     { x: 4.95, z: -5.5, sx: 0.45, sz: 0.6, amp: 0.55 },
-    { x: 6.85, z: -10.05, sx: 0.7, sz: 0.65, amp: 0.65 },
+    { x: 6.85, z: -10.05, sx: 0.7, sz: 0.65, amp: 0.65, infoId: 'habitat:udo' },
   ],
   resident: [
     { x: 0.3, z: 0.2, sx: 1.1, sz: 1.6, amp: 0.45 },
