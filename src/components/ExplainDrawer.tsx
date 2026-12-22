@@ -130,7 +130,7 @@ export function ExplainDrawer({ open, topic, columns, onClose, onStartTour, onOp
                 </div>
               ))}
               <p className="explain-note">
-                현재 탭: <b>{topicName}</b>. 반대쪽 주제의 배경 설명은 상단 “분석 주제”에서 탭을 바꾼 뒤 이 드로어를 다시 열면 바뀝니다.
+                현재 탭: <b>{topicName}</b>. 다른 주제의 배경 설명은 상단 “분석 주제”에서 그 주제를 켜고(또는 분석 패널 탭에서 선택하고) 이 드로어를 다시 열면 바뀝니다.
               </p>
             </section>
           )}
