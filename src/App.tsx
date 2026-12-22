@@ -402,6 +402,14 @@ export default function App() {
     }
   }, []);
   const startTour = useCallback(() => applyTourStep(0), [applyTourStep]);
+  /** 투어를 끝내거나 건너뛰면 데스크톱 패널을 다시 열어 탐색을 이어 갈 수 있게 한다 */
+  const finishTour = useCallback(() => {
+    setTourStep(null);
+    if (isDesktopLayout()) {
+      setLeftOpen(true);
+      setRightOpen(true);
+    }
+  }, []);
 
   // ── 키보드 단축키: 1 제주 전도 / 2 제2공항 상세 / B 버드스트라이크 / F 숨골·침수 / Esc 닫기 ──────
   useEffect(() => {
@@ -548,7 +556,7 @@ export default function App() {
           {hintVisible && <MapHint topic={topic} />}
           {!hintVisible && (
             <button className="hint-help" onClick={() => setHintVisible(true)} aria-label="지도 기호 안내 다시 보기" title="지도 기호 안내 다시 보기">
-              ?
+              지도 읽는 법
             </button>
           )}
         </>
@@ -718,7 +726,7 @@ export default function App() {
           step={tourStep}
           onPrev={() => applyTourStep(Math.max(0, tourStep - 1))}
           onNext={() => applyTourStep(tourStep + 1)}
-          onClose={() => setTourStep(null)}
+          onClose={finishTour}
         />
       )}
 

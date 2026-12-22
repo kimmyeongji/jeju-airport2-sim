@@ -1740,7 +1740,7 @@ export class SimulationScene {
       }
       const baseCls = d.kind.startsWith('island-')
         ? `label island-label ${d.kind}` + (d.id === 'isl-airport2' ? ' is-site' : '')
-        : `label label-${d.kind.split(' ').join(' label-')}` + (d.oreumId ? ' is-clickable' : '') + (d.badge ? ' has-badge' : '');
+        : `label label-${d.kind.split(' ').join(' label-')}` + (isClickable ? ' is-clickable' : '') + (d.badge ? ' has-badge' : '');
       const extra = (d.oreumId && state.selectedOreum === d.oreumId ? ' selected' : '') + (this.hoverLabelId === d.id ? ' hovered' : '');
       const cls = baseCls + extra;
       if (el.className !== cls) el.className = cls;
@@ -1749,7 +1749,8 @@ export class SimulationScene {
         el.innerHTML = html;
         el.dataset.html = html;
       }
-      if (isClickable) el.style.pointerEvents = '';
+      // 클릭 가능한 라벨(오름·서식지·공항·침수구역)만 포인터 이벤트를 받는다
+      el.style.pointerEvents = isClickable ? 'auto' : 'none';
     }
     this.lastCamKey = '';
   }
