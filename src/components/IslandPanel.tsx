@@ -5,6 +5,8 @@ interface Props {
   onSelect: (id: string) => void;
   onOpenMethod: () => void;
   onEnterDetail: () => void;
+  /** 모바일 바텀 시트 닫기 (데스크톱에서는 숨김) */
+  onClose?: () => void;
 }
 
 const GROUPS: { title: string; ids: string[] }[] = [
@@ -13,7 +15,7 @@ const GROUPS: { title: string; ids: string[] }[] = [
   { title: '도시', ids: ['jeju-city', 'seogwipo'] },
 ];
 
-export function IslandPanel({ selectedId, onSelect, onOpenMethod, onEnterDetail }: Props) {
+export function IslandPanel({ selectedId, onSelect, onOpenMethod, onEnterDetail, onClose }: Props) {
   const selected = JEJU_ISLAND.sites.find((s) => s.id === selectedId) ?? JEJU_ISLAND.sites[1];
   const haversine = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => {
     const R = 6371;
@@ -30,6 +32,12 @@ export function IslandPanel({ selectedId, onSelect, onOpenMethod, onEnterDetail 
 
   return (
     <aside className="panel panel-left island-panel">
+      <div className="sheet-head">
+        <b>장소 안내</b>
+        <button className="sheet-close" onClick={onClose} aria-label="장소 안내 닫기">
+          ✕ 닫기
+        </button>
+      </div>
       <section className="panel-section">
         <div className="section-head">
           <h2>제주 전도 (Jeju Overview)</h2>

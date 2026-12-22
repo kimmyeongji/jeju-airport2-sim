@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FloodPanel } from './components/FloodPanel';
 import { IslandPanel } from './components/IslandPanel';
 import { LeftPanel } from './components/LeftPanel';
+import { MobileBar } from './components/MobileBar';
 import { MethodModal } from './components/MethodModal';
 import { RightPanel, type ChartDatum } from './components/RightPanel';
 import { Timeline } from './components/Timeline';
-import { TopBar, type AppMode, type Topic } from './components/TopBar';
+import { TopBar, detailViewsFor, type AppMode, type Topic } from './components/TopBar';
 import { MapHint, TopicBar } from './components/TopicBar';
 import { OREUMS, type PresetKey } from './data/site';
 import { IslandScene } from './scene/IslandScene';
@@ -65,6 +66,9 @@ export default function App() {
   // 상세 모드의 분석 주제 — 버드스트라이크와 숨골·침수는 서로 다른 모델이므로 한 번에 하나만 표시한다
   const [topic, setTopic] = useState<Topic>('birds');
   const [floodAnimKey, setFloodAnimKey] = useState(0);
+  // 모바일: 시점 선택 바텀 시트 / 데스크톱: 패널 숨기기(지도만 크게 보기)
+  const [viewsOpen, setViewsOpen] = useState(false);
+  const [panelsHidden, setPanelsHidden] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const islandRef = useRef<HTMLDivElement>(null);
@@ -189,13 +193,34 @@ export default function App() {
   // ── 핸들러 ───────────────────────────────────────────────────
   const handleView = useCallback((v: ViewPreset) => {
     setView(v);
+    setViewsOpen(false);
     sceneRef.current?.setView(v);
+  }, []);
+
+  // 모바일 바텀 시트: 한 번에 하나만 열린다
+  const handleToggleLeft = useCallback(() => {
+    setViewsOpen(false);
+    setLeftOpen((v) => !v);
+    setRightOpen(false);
+  }, []);
+
+  const handleToggleRight = useCallback(() => {
+    setViewsOpen(false);
+    setRightOpen((v) => !v);
+    setLeftOpen(false);
+  }, []);
+
+  const handleToggleViews = useCallback(() => {
+    setViewsOpen((v) => !v);
+    setLeftOpen(false);
+    setRightOpen(false);
   }, []);
 
   const handleMode = useCallback((m: AppMode) => {
     setMode(m);
     setLeftOpen(false);
     setRightOpen(false);
+    setViewsOpen(false);
     if (m === 'detail') setView(TOPIC_VIEW[topicRef.current]);
   }, []);
 
@@ -203,6 +228,8 @@ export default function App() {
   const handleTopic = useCallback((t: Topic) => {
     setTopic(t);
     setView(TOPIC_VIEW[t]);
+    setRightOpen(false);
+    setViewsOpen(false);
     sceneRef.current?.setView(TOPIC_VIEW[t]);
     if (t === 'flood') setFloodAnimKey((k) => k + 1);
     if (t === 'birds') {
@@ -231,6 +258,7 @@ export default function App() {
         setMethodOpen(false);
         setLeftOpen(false);
         setRightOpen(false);
+        setViewsOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -241,6 +269,7 @@ export default function App() {
     setMode('detail');
     setLeftOpen(false);
     setRightOpen(false);
+    setViewsOpen(false);
     setView(TOPIC_VIEW[topicRef.current]);
   }, []);
 
@@ -329,7 +358,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app">
+    <div className={`app ${panelsHidden && mode === 'detail' ? 'panels-hidden' : ''}`}>
       {mode === 'island' ? <div className="canvas-wrap" ref={islandRef} /> : <div className="canvas-wrap" ref={containerRef} />}
 
       <TopBar
@@ -343,8 +372,10 @@ export default function App() {
         onOpenMethod={() => setMethodOpen(true)}
         leftOpen={leftOpen}
         rightOpen={rightOpen}
-        onToggleLeft={() => setLeftOpen((v) => !v)}
-        onToggleRight={() => setRightOpen((v) => !v)}
+        onToggleLeft={handleToggleLeft}
+        onToggleRight={handleToggleRight}
+        panelsHidden={panelsHidden}
+        onTogglePanels={() => setPanelsHidden((v) => !v)}
         islandFocus={islandFocus}
         onIslandFocus={handleIslandFocus}
       />
@@ -358,7 +389,13 @@ export default function App() {
 
       {mode === 'island' ? (
         <div className={leftOpen ? 'drawer-open-left' : ''}>
-          <IslandPanel selectedId={selectedSite} onSelect={handleIslandSelect} onOpenMethod={() => setMethodOpen(true)} onEnterDetail={handleEnterDetail} />
+          <IslandPanel
+            selectedId={selectedSite}
+            onSelect={handleIslandSelect}
+            onOpenMethod={() => setMethodOpen(true)}
+            onEnterDetail={handleEnterDetail}
+            onClose={() => setLeftOpen(false)}
+          />
         </div>
       ) : (
         <>
@@ -384,6 +421,7 @@ export default function App() {
               onRainfall={setRainfallMm}
               sumgolResult={sumgolResult}
               topic={topic}
+              onClose={() => setLeftOpen(false)}
             />
           </div>
 
@@ -403,6 +441,7 @@ export default function App() {
                 onFocus={handleFocus}
                 chart={chart}
                 onMonth={handleMonth}
+                onClose={() => setRightOpen(false)}
               />
             ) : (
               <FloodPanel
@@ -411,6 +450,7 @@ export default function App() {
                 result={sumgolResult}
                 onReplay={handleReplayFlood}
                 onOpenMethod={() => setMethodOpen(true)}
+                onClose={() => setRightOpen(false)}
               />
             )}
           </div>
@@ -424,6 +464,53 @@ export default function App() {
             onPlay={() => setPlaying((p) => !p)}
             monthRates={monthRates}
           />
+        </>
+      )}
+
+      <MobileBar
+        mode={mode}
+        topic={topic}
+        leftOpen={leftOpen}
+        rightOpen={rightOpen}
+        viewsOpen={viewsOpen}
+        onToggleLeft={handleToggleLeft}
+        onToggleRight={handleToggleRight}
+        onToggleViews={handleToggleViews}
+        onEnterDetail={handleEnterDetail}
+      />
+
+      {viewsOpen && mode === 'detail' && (
+        <>
+          <div className="sheet-scrim" onClick={() => setViewsOpen(false)} />
+          <div className="mobile-sheet" role="dialog" aria-label="시점 선택">
+            <div className="sheet-head">
+              <b>시점 선택</b>
+              <button className="sheet-close" onClick={() => setViewsOpen(false)} aria-label="시점 선택 닫기">
+                ✕ 닫기
+              </button>
+            </div>
+            <div className="mview-grid">
+              {detailViewsFor(topic).map((v) => (
+                <button key={v.id} className={`mview-btn ${view === v.id ? 'active' : ''}`} onClick={() => handleView(v.id)}>
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <div className="mview-foot">
+              <button className={`mview-chip ${autoRotate ? 'active' : ''}`} onClick={() => setAutoRotate((v) => !v)}>
+                자동 회전 {autoRotate ? '켜짐' : '꺼짐'}
+              </button>
+              <button
+                className="mview-chip"
+                onClick={() => {
+                  setViewsOpen(false);
+                  setMethodOpen(true);
+                }}
+              >
+                방법론 · 출처
+              </button>
+            </div>
+          </div>
         </>
       )}
 

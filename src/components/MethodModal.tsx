@@ -27,7 +27,7 @@ export function MethodModal({ onClose }: Props) {
         <div className="modal-head">
           <div>
             <h2>방법론 · 가정 · 출처</h2>
-            <p>v0.5 — 제주 제2공항 시뮬레이션 · 분석 주제 분리(버드스트라이크 / 숨골·침수) · 제주 전도 실측 모형 · 하도종달 철새도래지 · 숨골·침수 모식 모델 포함</p>
+            <p>v0.6 — 제주 제2공항 시뮬레이션 · 분석 주제 분리 · 모바일 바텀시트 · 접이식 정보 구조 · 제주 전도 실측 모형 · 하도종달 철새도래지 · 숨골·침수 모식 모델 포함</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="닫기">
             ✕

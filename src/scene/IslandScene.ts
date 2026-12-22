@@ -596,7 +596,7 @@ export class IslandScene {
           break;
         }
       }
-      const minBottom = (w < 700 ? 122 : 80) + lh;
+      const minBottom = (w < 700 ? 72 : 80) + lh;
       if (py + off < minBottom) off = minBottom - py;
       l.el.style.opacity = '';
       l.el.style.pointerEvents = isFixed ? 'none' : 'auto';

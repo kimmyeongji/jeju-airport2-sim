@@ -8,15 +8,23 @@ interface Props {
   result: SumgolResult;
   onReplay: () => void;
   onOpenMethod: () => void;
+  /** 모바일 바텀 시트 닫기 (데스크톱에서는 숨김) */
+  onClose?: () => void;
 }
 
 /** 숨골·침수 분석 패널 — 버드스트라이크 패널(RightPanel)과 완전히 분리된 전용 화면 */
-export function FloodPanel({ mode, rainfallMm, result, onReplay, onOpenMethod }: Props) {
+export function FloodPanel({ mode, rainfallMm, result, onReplay, onOpenMethod, onClose }: Props) {
   const flooded = result.floodedAreaKm2 > 0.005 && result.maxDepthM > 0.02;
   const maxDepth = Math.max(1, ...result.zones.map((z) => z.maxDepthM));
   const buried = mode === 'buried';
   return (
     <aside className="panel panel-right flood-panel">
+      <div className="sheet-head">
+        <b>분석 · 숨골·침수</b>
+        <button className="sheet-close" onClick={onClose} aria-label="분석 닫기">
+          ✕ 닫기
+        </button>
+      </div>
       <section className="panel-section">
         <div className="section-head">
           <h2>숨골 · 침수 분석</h2>
@@ -98,7 +106,7 @@ export function FloodPanel({ mode, rainfallMm, result, onReplay, onOpenMethod }:
           <b>그릇(bathtub) 모식</b>으로 계산한 값이며 실제 수문 예측이 아닙니다.
         </p>
 
-        <details className="map-legend" open>
+        <details className="map-legend">
           <summary>
             지도 기호 읽는 법 <span>물결 고리 = 수면 물결(연출)</span>
           </summary>
@@ -136,10 +144,11 @@ export function FloodPanel({ mode, rainfallMm, result, onReplay, onOpenMethod }:
       </section>
 
       <section className="panel-section">
-        <div className="section-head">
-          <h2>모델 가정</h2>
-          <span className="section-tag">임의값 · 실제 조사 아님</span>
-        </div>
+        <details className="fold">
+          <summary>
+            모델 가정 <small>임의값 · 실제 조사 아님</small>
+          </summary>
+          <div className="fold-body">
         <ul className="flood-assume">
           <li>
             <span>매몰되는 숨골</span>
@@ -164,13 +173,16 @@ export function FloodPanel({ mode, rainfallMm, result, onReplay, onOpenMethod }:
             <em>{result.zones.map((z) => z.name).join(' · ')}</em>
           </li>
         </ul>
+          </div>
+        </details>
       </section>
 
       <section className="panel-section">
-        <div className="section-head">
-          <h2>왜 이런 우려가 있나</h2>
-          <span className="section-tag">보도 사실</span>
-        </div>
+        <details className="fold">
+          <summary>
+            왜 이런 우려가 있나 <small>보도 사실</small>
+          </summary>
+          <div className="fold-body">
         <p className="flood-fact">
           예정지 일대 숨골은 전략환경영향평가 초안 <b>{SUMGGOL_FACTS.eiaCount}곳</b>에서 시작해, 2019년 주민·환경단체 조사에서{' '}
           <b>{SUMGGOL_FACTS.survey2019}곳</b>, 2023년 KBS 보도에서는 <b>{SUMGGOL_FACTS.reported2023}여 곳</b>으로 늘었습니다. 숨골은
@@ -184,6 +196,8 @@ export function FloodPanel({ mode, rainfallMm, result, onReplay, onOpenMethod }:
         <button className="link-btn" onClick={onOpenMethod}>
           숨골·침수 모델 가정과 출처 보기 →
         </button>
+          </div>
+        </details>
       </section>
     </aside>
   );

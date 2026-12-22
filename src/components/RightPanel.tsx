@@ -23,6 +23,8 @@ interface Props {
   onFocus: (id: string) => void;
   chart: ChartDatum[];
   onMonth: (m: number) => void;
+  /** 모바일 바텀 시트 닫기 (데스크톱에서는 숨김) */
+  onClose?: () => void;
 }
 
 const BASIS_LABEL: Record<string, string> = {
@@ -38,7 +40,7 @@ function fmtHour(h: number): string {
 }
 
 export function RightPanel(props: Props) {
-  const { risk, scenario, presetKey, monthIdx, hour, cutIds, onToggleCut, onPreset, selectedId, onSelect, onFocus, chart, onMonth } = props;
+  const { risk, scenario, presetKey, monthIdx, hour, cutIds, onToggleCut, onPreset, selectedId, onSelect, onFocus, chart, onMonth, onClose } = props;
   const topSpecies = risk.bySpecies[0];
   const topOp = risk.byOp[0];
   const selectedDef = selectedId ? OREUMS.find((o) => o.id === selectedId) : null;
@@ -55,6 +57,12 @@ export function RightPanel(props: Props) {
 
   return (
     <aside className={`panel panel-right risk-${lvl.cls}`}>
+      <div className="sheet-head">
+        <b>분석 · 버드스트라이크</b>
+        <button className="sheet-close" onClick={onClose} aria-label="분석 닫기">
+          ✕ 닫기
+        </button>
+      </div>
       <section className="panel-section">
         <div className="section-head">
           <h2>버드스트라이크 위험</h2>
@@ -111,21 +119,28 @@ export function RightPanel(props: Props) {
           ))}
         </div>
 
-        <div className="op-list">
-          {risk.byOp.map((o) => (
-            <div key={o.id} className="op-row">
-              <span>{o.label}</span>
-              <b>{o.rate.toFixed(1)}건</b>
+        <details className="fold">
+          <summary>
+            운항 구간별 기여 <small>접근·출발 4개 구간</small>
+          </summary>
+          <div className="fold-body">
+            <div className="op-list">
+              {risk.byOp.map((o) => (
+                <div key={o.id} className="op-row">
+                  <span>{o.label}</span>
+                  <b>{o.rate.toFixed(1)}건</b>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <p className="footnote">
-          절대값은 가정에 크게 좌우됩니다. <b>시나리오 간 차이</b>와 <b>계절·시간대별 패턴</b>을 읽는 용도로만 사용하세요.
-        </p>
+            <p className="footnote">
+              절대값은 가정에 크게 좌우됩니다. <b>시나리오 간 차이</b>와 <b>계절·시간대별 패턴</b>을 읽는 용도로만 사용하세요.
+            </p>
+          </div>
+        </details>
       </section>
 
       <section className="panel-section">
-        <details className="map-legend" open>
+        <details className="map-legend">
           <summary>
             지도 기호 읽는 법 <span>원형 파형 = 서식지 영향권(모식)</span>
           </summary>
@@ -169,8 +184,8 @@ export function RightPanel(props: Props) {
           <span className="section-tag">{fmtHour(hour)} 기준 · 만기 1만 회당</span>
         </div>
         <p className="chart-explain">
-          <b>1~12월 각 달</b>의 기대 충돌 건수를 <b>최소 절취</b>와 <b>KDI 방식</b>으로 나란히 비교합니다. 12개 막대 모두 지금 시각(
-          {fmtHour(hour)}) 기준으로 계산한 값이며, <b>막대를 누르면 그 달로 이동</b>합니다.
+          1~12월 각 달의 기대 충돌 건수를 <b>최소 절취 ↔ KDI 방식</b>으로 비교합니다. 모두 지금 시각({fmtHour(hour)}) 기준이며{' '}
+          <b>막대를 누르면 그 달로 이동</b>합니다.
         </p>
         <MonthChart chart={chart} monthIdx={monthIdx} presetKey={presetKey} onMonth={onMonth} />
         <div className="chart-legend">
@@ -258,6 +273,11 @@ export function RightPanel(props: Props) {
           </div>
         )}
 
+        <details className="fold" open={!!selectedDef}>
+          <summary>
+            오름 10곳 목록 · 절취 토글 <small>클릭해 확대</small>
+          </summary>
+          <div className="fold-body fold-body-tight">
         <div className="oreum-list">
           {OREUMS.map((o, i) => {
             const st = scenario.stats[i];
@@ -301,6 +321,8 @@ export function RightPanel(props: Props) {
             <button className="link-btn" onClick={() => onPreset('ols')}>KDI 방식으로</button>
           </div>
         )}
+          </div>
+        </details>
       </section>
     </aside>
   );

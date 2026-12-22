@@ -1995,7 +1995,7 @@ export class SimulationScene {
       }
       // 상단 바 아래로는 올라가지 않게(모바일은 상단 바가 2줄)
       // 상단 바 + 분석 주제 전환 바 아래로는 올라가지 않게
-      const minBottom = (w < 700 ? 170 : w < 1120 ? 166 : 128) + lh;
+      const minBottom = (w < 700 ? 116 : w < 1120 ? 166 : 128) + lh;
       if (pyBase + off < minBottom) off = minBottom - pyBase;
       el.style.opacity = '';
       if (d.oreumId) el.style.pointerEvents = 'auto';

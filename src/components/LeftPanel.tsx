@@ -27,6 +27,8 @@ interface Props {
   sumgolResult: SumgolResult;
   /** 현재 분석 주제 — 주제에 맞는 레이어·설정만 보여준다 */
   topic: Topic;
+  /** 모바일 바텀 시트 닫기 (데스크톱에서는 숨김) */
+  onClose?: () => void;
 }
 
 const LAYER_META: { key: keyof LayerState; label: string; hint: string; dot: string }[] = [
@@ -41,6 +43,10 @@ const LAYER_META: { key: keyof LayerState; label: string; hint: string; dot: str
   { key: 'labels', label: '오름 · 시설 라벨', hint: '오름 상태와 절취 깊이 표시', dot: '#e6edf7' },
 ];
 
+/**
+ * 왼쪽 패널 = "입력(설정)".
+ * 핵심 조작(절취 시나리오 · 숨골 시나리오)만 펼쳐 두고, 레이어·수직 과장·CSV는 '표시 설정'으로 접어 정보량을 줄인다.
+ */
 export function LeftPanel({
   scenario,
   presetKey,
@@ -62,6 +68,7 @@ export function LeftPanel({
   onRainfall,
   sumgolResult,
   topic,
+  onClose,
 }: Props) {
   const none = presets.none;
   const ols = presets.ols;
@@ -73,10 +80,17 @@ export function LeftPanel({
 
   return (
     <aside className="panel panel-left">
+      <div className="sheet-head">
+        <b>설정</b>
+        <button className="sheet-close" onClick={onClose} aria-label="설정 닫기">
+          ✕ 닫기
+        </button>
+      </div>
+
       <section className="panel-section">
         <div className="section-head">
-          <h2>시나리오</h2>
-          <span className="section-tag">절취 범위</span>
+          <h2>절취 시나리오</h2>
+          <span className="section-tag">오름 절취 범위</span>
         </div>
         <button className={`scenario-card ${presetKey === 'none' ? 'active' : ''}`} onClick={() => onPreset('none')}>
           <div className="scenario-title">
@@ -115,7 +129,10 @@ export function LeftPanel({
         {presetKey === 'custom' && (
           <div className="custom-note">
             <span>
-              사용자 선택 <b>{cutCount}/{totalOreums}곳</b> 절취
+              사용자 선택 <b>
+                {cutCount}/{totalOreums}곳
+              </b>{' '}
+              절취
             </span>
             <button className="link-btn" onClick={() => onPreset('ols')}>
               프리셋으로 되돌리기
@@ -124,169 +141,136 @@ export function LeftPanel({
         )}
         <div className="quick-row">
           <span>빠른 선택</span>
-          <button className={`quick-btn ${isNoDaesusan ? 'active' : ''}`} onClick={onPresetNoDaesusan} title="2025년 환경영향평가 협의회에서 용역진이 대수산봉을 절취하지 않겠다고 답한 보도를 반영한 시나리오">
+          <button
+            className={`quick-btn ${isNoDaesusan ? 'active' : ''}`}
+            onClick={onPresetNoDaesusan}
+            title="2025년 환경영향평가 협의회에서 용역진이 대수산봉을 절취하지 않겠다고 답한 보도를 반영한 시나리오"
+          >
             대수산봉만 제외 (9곳)
           </button>
         </div>
+
+        {/* 현재 시나리오 요약 — 큰 카드 4장 대신 한 줄 요약 */}
+        <div className="mini-stats" aria-label="현재 시나리오 요약">
+          <div>
+            <span>총 절취</span>
+            <b className="rose">{formatVolume(scenario.totalCutM3)}</b>
+          </div>
+          <div>
+            <span>성토</span>
+            <b className="blue">{formatVolume(scenario.totalFillM3)}</b>
+          </div>
+          <div>
+            <span>절취 오름</span>
+            <b>
+              {cutOreums}
+              <small>/{totalOreums}곳</small>
+            </b>
+          </div>
+          <div>
+            <span>잔존 OLS 저촉</span>
+            <b className={scenario.obstacleCount ? 'amber' : 'green'}>
+              {scenario.obstacleCount}
+              <small>곳</small>
+            </b>
+          </div>
+        </div>
+        <p className="mini-stat-note">
+          부지 {formatVolume(scenario.footprintCutM3)} · 오름 {formatVolume(scenario.oreumCutM3)} · 최대 깊이{' '}
+          {Math.round(Math.max(...scenario.stats.map((s) => s.cutDepthM)))}m
+          {scenario.obstacleCount
+            ? ` · 장애물 최대 +${Math.round(scenario.maxRemainingObstacleM)}m, 영향 면적 ${scenario.violationAreaKm2.toFixed(2)}㎢`
+            : scenario.otherViolationAreaKm2 > 0.05
+              ? ` · 기타 지형 OLS 초과 ${scenario.otherViolationAreaKm2.toFixed(2)}㎢`
+              : ' · OLS 침범 없음'}
+        </p>
       </section>
 
       {topic === 'flood' && (
-          <section className="panel-section">
-            <div className="section-head">
-              <h2>숨골 · 침수 시나리오</h2>
-              <span className="section-tag">모식 모델</span>
-            </div>
-            <div className="seg" role="group" aria-label="숨골 시나리오">
-              <button className={hiddenDrainMode === 'preserve' ? 'active' : ''} onClick={() => onHiddenDrainMode('preserve')}>
-                숨골·온평천 유지
-              </button>
-              <button className={hiddenDrainMode === 'buried' ? 'active danger' : ''} onClick={() => onHiddenDrainMode('buried')}>
-                공항 건설 (매몰)
-              </button>
-            </div>
-            <div className="rain-row">
-              <span>강우량</span>
-              <input
-                className="slider"
-                type="range"
-                min={20}
-                max={200}
-                step={10}
-                value={rainfallMm}
-                onChange={(e) => onRainfall(Number(e.target.value))}
-                aria-label="강우량(mm)"
-              />
-              <b>{rainfallMm}mm</b>
-            </div>
-            <div className="stat-grid stat-grid-3">
-              <div className="stat-box">
-                <span className="stat-label">매몰되는 숨골</span>
-                <span className={`stat-value ${hiddenDrainMode === 'buried' ? 'rose' : 'green'}`}>
-                  {hiddenDrainMode === 'buried' ? sumgolResult.buriedCount : 0}
-                  <small> / {sumgolResult.buriedCount + sumgolResult.activeCount}곳</small>
-                </span>
-                <span className="stat-sub">대표 모식 지점</span>
-              </div>
-              <div className="stat-box">
-                <span className="stat-label">지표 유출량</span>
-                <span className="stat-value blue">{formatVolume(sumgolResult.runoffM3)}</span>
-                <span className="stat-sub">{hiddenDrainMode === 'buried' ? '부지+고지 → 저지대' : '숨골·하천으로 배수'}</span>
-              </div>
-              <div className="stat-box">
-                <span className="stat-label">침수 면적</span>
-                <span className={`stat-value ${sumgolResult.floodedAreaKm2 > 0.01 ? 'amber' : 'green'}`}>
-                  {sumgolResult.floodedAreaKm2.toFixed(2)}
-                  <small> ㎢</small>
-                </span>
-                <span className="stat-sub">최대 수심 {sumgolResult.maxDepthM.toFixed(2)}m</span>
-              </div>
-            </div>
-            <p className="sumgol-note">
-              {hiddenDrainMode === 'buried'
-                ? `부지 안 숨골 ${sumgolResult.buriedCount}곳과 온평천(모식) ${SUMGGOL_FACTS.streamKm}km 구간이 사라져, 빗물이 온평리·신산리·수산리 남부 저지대에 고인다고 가정했습니다.`
-                : '숨골과 온평천(모식)이 빗물을 지하·바다로 배수해 지표 침수가 없다고 가정했습니다.'}
-            </p>
-            <p className="sumgol-fact">
-              보도 기준: 예정지 숨골 {SUMGGOL_FACTS.eiaCount}곳(전략환경영향평가 초안) → {SUMGGOL_FACTS.survey2019}곳(2019 주민·환경단체 조사) →{' '}
-              {SUMGGOL_FACTS.reported2023}여 곳(2023 KBS). 저류지 {SUMGGOL_FACTS.reservoirs}곳과 온평천 {SUMGGOL_FACTS.streamKm}km도 사라질 수 있다는
-              지적이 있었습니다. 위치·수위는 실제 조사가 아닌 모식값입니다.
-            </p>
-            <button className="link-btn" onClick={onOpenMethod}>
-              숨골·침수 모델 가정 보기 →
+        <section className="panel-section">
+          <div className="section-head">
+            <h2>숨골 · 침수 시나리오</h2>
+            <span className="section-tag">모식 모델 · 입력</span>
+          </div>
+          <div className="seg" role="group" aria-label="숨골 시나리오">
+            <button className={hiddenDrainMode === 'preserve' ? 'active' : ''} onClick={() => onHiddenDrainMode('preserve')}>
+              숨골·온평천 유지
             </button>
-          </section>
+            <button className={hiddenDrainMode === 'buried' ? 'active danger' : ''} onClick={() => onHiddenDrainMode('buried')}>
+              공항 건설 (매몰)
+            </button>
+          </div>
+          <div className="rain-row">
+            <span>강우량</span>
+            <input
+              className="slider"
+              type="range"
+              min={20}
+              max={200}
+              step={10}
+              value={rainfallMm}
+              onChange={(e) => onRainfall(Number(e.target.value))}
+              aria-label="강우량(mm)"
+            />
+            <b>{rainfallMm}mm</b>
+          </div>
+          <p className="sumgol-note">
+            {hiddenDrainMode === 'buried'
+              ? `부지 안 숨골 ${sumgolResult.buriedCount}곳과 온평천(모식) ${SUMGGOL_FACTS.streamKm}km가 사라져 빗물이 저지대 3개 구역(온평리·신산리·수산리 남부)에 고인다고 가정합니다. 수위·면적은 「분석」에서 확인하세요.`
+              : '숨골과 온평천(모식)이 빗물을 지하·바다로 배수해 지표 침수가 없다고 가정했습니다.'}
+          </p>
+        </section>
       )}
 
-      <section className="panel-section">
-        <div className="section-head">
-          <h2>현재 시나리오</h2>
-          <span className="section-tag">실시간 계산</span>
+      {/* 표시 설정(레이어·수직 과장·내보내기)은 기본 접힘 */}
+      <details className="fold">
+        <summary>
+          표시 설정 · 레이어 <small>수직 과장 · CSV</small>
+        </summary>
+        <div className="fold-body">
+          <div className="layer-list">
+            {visibleLayers.map((l) => (
+              <label key={l.key} className="layer-row" title={l.hint}>
+                <span className="layer-dot" style={{ background: l.dot }} />
+                <span className="layer-text">
+                  <span className="layer-name">{l.label}</span>
+                  <span className="layer-hint">{l.hint}</span>
+                </span>
+                <input type="checkbox" checked={layers[l.key]} onChange={() => onLayer(l.key)} />
+                <span className="switch" aria-hidden />
+              </label>
+            ))}
+          </div>
+          <div className="fold-exag">
+            <div className="section-head">
+              <h2>지형 수직 과장</h2>
+              <span className="section-value">×{exag.toFixed(1)}</span>
+            </div>
+            <input
+              className="slider"
+              type="range"
+              min={1.5}
+              max={5}
+              step={0.5}
+              value={exag}
+              onChange={(e) => onExag(Number(e.target.value))}
+              aria-label="지형 수직 과장"
+            />
+          </div>
+          <div className="foot-actions">
+            <button className="link-btn" onClick={onExportCsv}>
+              현재 결과 CSV 내보내기
+            </button>
+            <button className="link-btn" onClick={onOpenMethod}>
+              방법론·가정·출처 →
+            </button>
+          </div>
         </div>
-        <div className="stat-grid">
-          <div className="stat-box">
-            <span className="stat-label">총 절취량</span>
-            <span className="stat-value rose">{formatVolume(scenario.totalCutM3)}</span>
-            <span className="stat-sub">부지 {formatVolume(scenario.footprintCutM3)} · 오름 {formatVolume(scenario.oreumCutM3)}</span>
-          </div>
-          <div className="stat-box">
-            <span className="stat-label">성토량 (부지)</span>
-            <span className="stat-value blue">{formatVolume(scenario.totalFillM3)}</span>
-            <span className="stat-sub">공항 부지 내를 54m로 정지</span>
-          </div>
-          <div className="stat-box">
-            <span className="stat-label">절취된 오름</span>
-            <span className="stat-value">{cutOreums}<small> / {totalOreums}곳</small></span>
-            <span className="stat-sub">최대 깊이 {Math.round(Math.max(...scenario.stats.map((s) => s.cutDepthM)))}m</span>
-          </div>
-          <div className="stat-box">
-            <span className="stat-label">잔존 OLS 저촉</span>
-            <span className={`stat-value ${scenario.obstacleCount ? 'amber' : 'green'}`}>{scenario.obstacleCount}<small>곳</small></span>
-            <span className="stat-sub">
-              {scenario.obstacleCount
-                ? `최대 +${Math.round(scenario.maxRemainingObstacleM)}m · 영향 면적 ${scenario.violationAreaKm2.toFixed(2)}㎢`
-                : scenario.otherViolationAreaKm2 > 0.05
-                  ? `명명 오름 0곳 · 기타 지형 ${scenario.otherViolationAreaKm2.toFixed(2)}㎢`
-                  : 'OLS 침범 없음'}
-            </span>
-          </div>
-        </div>
-      </section>
+      </details>
 
-      <section className="panel-section">
-        <div className="section-head">
-          <h2>레이어</h2>
-          <span className="section-tag">표시</span>
-        </div>
-        <div className="layer-list">
-          {visibleLayers.map((l) => (
-            <label key={l.key} className="layer-row" title={l.hint}>
-              <span className="layer-dot" style={{ background: l.dot }} />
-              <span className="layer-text">
-                <span className="layer-name">{l.label}</span>
-                <span className="layer-hint">{l.hint}</span>
-              </span>
-              <input type="checkbox" checked={layers[l.key]} onChange={() => onLayer(l.key)} />
-              <span className="switch" aria-hidden />
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <section className="panel-section">
-        <div className="section-head">
-          <h2>지형 수직 과장</h2>
-          <span className="section-value">×{exag.toFixed(1)}</span>
-        </div>
-        <input
-          className="slider"
-          type="range"
-          min={1.5}
-          max={5}
-          step={0.5}
-          value={exag}
-          onChange={(e) => onExag(Number(e.target.value))}
-          aria-label="지형 수직 과장"
-        />
-        <div className="slider-scale">
-          <span>×1.5 (완만)</span>
-          <span>×5.0 (극적)</span>
-        </div>
-      </section>
-
-      <section className="panel-foot">
-        <p>
-          <b>실측 DEM(SRTM 30m) + OSM 좌표 기반 프로토타입.</b> 지형과 지명 위치는 실제 자료를 썼지만, 활주로 기준점·OLS·비행경로·
-          조류 모델은 추정·가정입니다. 절취량·위험도는 절대값이 아닌 <b>시나리오 간 상대 비교</b>용으로 읽어야 합니다.
-        </p>
-        <div className="foot-actions">
-          <button className="link-btn" onClick={onOpenMethod}>
-            방법론·가정·출처 →
-          </button>
-          <button className="link-btn" onClick={onExportCsv}>
-            현재 결과 CSV 내보내기
-          </button>
-        </div>
-      </section>
+      <div className="panel-foot compact">
+        <p>실측 DEM(SRTM 30m) + OSM 좌표 기반 프로토타입. 활주로 기준점·OLS·비행경로·조류·숨골 침수는 추정·가정이며, 절대값보다 시나리오 간 상대 비교용입니다.</p>
+      </div>
     </aside>
   );
 }
