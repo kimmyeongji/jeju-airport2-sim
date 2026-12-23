@@ -79,3 +79,33 @@ export function decodeSpatialField(g: SpatialGroup): Float32Array {
   }
   return out;
 }
+
+/**
+ * GBIF 좌표 기록에서 뽑은 관측 밀집 지대 (v0.14).
+ * 기록 1건을 0.25km 격자 가우시안 커널(σ=1km)에 누적한 밀도장에서 2.5km 이상 떨어진 상위 봉우리를 골랐고,
+ * 각 중심에서 반경 2.5km 안 기록 수·종군 구성을 함께 기록했다. (개체 수가 아닌 관측 기록 수)
+ */
+export const OBSERVED_CLUSTERS = [
+  {
+    infoId: 'hotspot:farm',
+    name: '종달·성산 농경지',
+    x: 2.38,
+    z: -7.63,
+    lat: 33.484,
+    lon: 126.904,
+    radiusKm: 1.3,
+    records: 8446,
+    groups: { gull: 939, migrant: 4879, resident: 2322, raptor: 306 },
+  },
+  {
+    infoId: 'hotspot:gull-coast',
+    name: '성산 동쪽 연안',
+    x: 3.88,
+    z: -2.38,
+    lat: 33.436,
+    lon: 126.920,
+    radiusKm: 1.3,
+    records: 3340,
+    groups: { gull: 255, migrant: 1875, resident: 1087, raptor: 123 },
+  },
+] as const;

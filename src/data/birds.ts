@@ -1,5 +1,6 @@
 import { observedSeasonIndex } from './birdObservations';
 import { PLACES } from './site';
+import { OBSERVED_CLUSTERS } from './birdSpatial';
 
 /**
  * 조류(버드스트라이크) 모델 데이터.
@@ -163,9 +164,10 @@ export const BIRD_HOTSPOTS: Record<BirdId, Hotspot[]> = {
 };
 
 /**
- * 지도에 이름을 붙이는 서식지·핫스폿 전체 목록(단일 출처).
- * - PLACES의 실제 지명 위치(하도종달·오조리·우도 연안)를 먼저, 라벨이 있는 모식 핫스폿을 뒤에 둔다.
- * - 지도 라벨과 범례 목록이 같은 목록을 쓰므로 이름 없는 서식지가 남지 않는다.
+ * 지도에 이름을 붙이는 서식지·관측 밀집 지대 전체 목록(단일 출처).
+ * - PLACES의 실제 지명 위치(하도종달·오조리·우도 연안, OSM 좌표)와
+ *   GBIF 관측 기록의 커널 밀도 봉우리에서 뽑은 관측 밀집 지대 2곳으로 구성한다.
+ * - 지도 라벨·범례 목록·파형이 같은 목록을 쓴다.
  */
 export interface HabitatSite {
   infoId: string;
@@ -173,29 +175,33 @@ export interface HabitatSite {
   sub?: string;
   x: number;
   z: number;
-  /** 실제 지명·해안 위치(OSM) 기반인지, 모식 핫스폿인지 */
-  basis: 'place' | 'model';
+  /** OSM 등 공개 좌표 기반 위치인지, GBIF 관측 기록 밀집 지대인지 */
+  basis: 'place' | 'observed';
+  /** 관측 밀집 지대의 반경 2.5km 내 GBIF 기록 수 */
+  records?: number;
+  /** 표시용 영향권 반경(km) */
+  radiusKm?: number;
 }
 
-export const HABITAT_SITES: HabitatSite[] = (() => {
-  const list: HabitatSite[] = PLACES.filter((p) => p.kind === 'habitat').map((p) => ({
+export const HABITAT_SITES: HabitatSite[] = [
+  ...PLACES.filter((p) => p.kind === 'habitat').map((p) => ({
     infoId: `habitat:${p.id === 'udo-coast' ? 'udo' : p.id}`,
     name: p.name,
     sub: p.sub,
     x: p.x,
     z: p.z,
     basis: 'place' as const,
-  }));
-  const seen = new Set(list.map((s) => s.infoId));
-  for (const sp of BIRD_SPECIES) {
-    for (const h of BIRD_HOTSPOTS[sp.id]) {
-      if (!h.label || !h.infoId || seen.has(h.infoId)) continue;
-      seen.add(h.infoId);
-      list.push({ infoId: h.infoId, name: h.label, x: h.x, z: h.z, basis: 'model' });
-    }
-  }
-  return list;
-})();
+  })),
+  ...OBSERVED_CLUSTERS.map((c) => ({
+    infoId: c.infoId,
+    name: c.name,
+    x: c.x,
+    z: c.z,
+    basis: 'observed' as const,
+    records: c.records,
+    radiusKm: c.radiusKm,
+  })),
+];
 
 export const BIRD_BASE: Record<BirdId, number> = {
   gull: 0.12,
@@ -204,8 +210,14 @@ export const BIRD_BASE: Record<BirdId, number> = {
   raptor: 0.05,
 };
 
-/** 연평균 기대 충돌률을 맞추는 기준값: 만기 10,000회당 4.0건 [가정] */
-export const CALIBRATION_TARGET_PER_10K = 4.0;
+/**
+ * 연평균 기대 충돌률을 맞추는 기준값: 만기 10,000회당 1.3건.
+ * 근거: 한국공항공사 자료(서울경제 2024-12-29 보도) 제주공항 조류충돌 발생률 0.013%(운항 편당) ≈ 만기 1만 회당 1.3건.
+ *      제주일보 2026-09-29 보도(2022–2026.6 제주공항 180건)도 연 약 40건 수준으로 같은 자릿수.
+ * 한계: 공항에 '보고된' 건수라 미보고 누락 가능성이 있고, 기존 제주국제공항(통제·퇴치 운영 중)의 발생률이다.
+ *      신설 제2공항의 예측값이 아니라 모델의 절대 규모를 현실 자릿수에 맞추는 보정 기준으로만 사용한다.
+ */
+export const CALIBRATION_TARGET_PER_10K = 1.3;
 
 /** ICAO Doc 9137 권고: 공항 반경 13km 조류 위험 관리 권역, 대부분 500ft 이하 */
 export const ICAO_NOTES = {

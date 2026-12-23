@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { BIRD_HOTSPOTS, BIRD_SPECIES, BIRD_BY_ID, HABITAT_SITES, type BirdId } from '../data/birds';
+import { BIRD_SPECIES, BIRD_BY_ID, HABITAT_SITES, type BirdId } from '../data/birds';
 import { LANDUSE_GRID, SEONGSAN_VILLAGES } from '../data/landuse';
 import { JEJU_DEM } from '../data/jejuDem';
 import { JEJU_ISLAND, LANDMARKS, OREUMS, PLACES, SITE, toLatLon, toXZ } from '../data/site';
@@ -1362,67 +1362,60 @@ export class SimulationScene {
     this.rebuildHazards(state);
   }
 
-  /** 버드스트라이크 위험 경보: 서식지 핫스폿 위로 붉은 경보 링이 퍼져 나간다 */
+  /** 버드스트라이크 위험 경보: GBIF 관측 밀집 지대 위로 붉은 경보 링이 퍼져 나간다 */
   private rebuildHazards(state: SceneState) {
     clearGroupDispose(this.hazardGroup);
     this.hazardRings = [];
     if (!state.layers.heatmap) return;
     const exag = state.exag;
-    const seen = new Set<string>();
-    for (const sp of BIRD_SPECIES) {
-      for (const h of BIRD_HOTSPOTS[sp.id]) {
-        const key = `${h.x}|${h.z}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        // 이름이 붙은 주요 핫스폿(상세 카드가 있는 곳)만, 강도 0.7 이상일 때만 파형을 띄운다.
-        // 파형이 퍼지는 모든 자리에는 지도 라벨이 함께 표시된다(이름 없는 서식지 없음).
-        if (!h.infoId || h.amp < 0.7) continue;
-        const g = sampleHeight(state.scenario.finalH, h.x, h.z);
-        const y = Math.max(g, 2) * 0.001 * exag + 0.06;
-        // 영향권 반경: 핫스폿의 공간 범위(σ)에 비례. 파형은 이 반경 안에서만 퍼져 나간다.
-        const radius = Math.max(0.55, Math.min(h.sx, h.sz) * 2.0);
-        // 영향권 바깥 테두리(고정) — 파형이 닿는 최대 범위
-        const boundaryMat = new THREE.MeshBasicMaterial({
-          color: '#ffb020',
+    for (const hs of HABITAT_SITES) {
+      if (hs.basis !== 'observed' || !hs.radiusKm) continue;
+      const h = hs;
+      const g = sampleHeight(state.scenario.finalH, h.x, h.z);
+      const y = Math.max(g, 2) * 0.001 * exag + 0.06;
+      // 관측 밀집 반경(GBIF 기록 분포의 80% 거리 참고)을 표시용 영향권 최대 반경으로 쓴다.
+      const radius = h.radiusKm ?? 1.2;
+      // 영향권 바깥 테두리(고정) — 파형이 닿는 최대 범위
+      const boundaryMat = new THREE.MeshBasicMaterial({
+        color: '#ffb020',
+        transparent: true,
+        opacity: 0.3,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const boundary = new THREE.Mesh(HAZARD_RING_GEO, boundaryMat);
+      boundary.rotation.x = -Math.PI / 2;
+      boundary.scale.set(radius, radius, 1);
+      boundary.position.set(h.x, y - 0.004, h.z);
+      boundary.renderOrder = 5;
+      this.hazardGroup.add(boundary);
+      // 파형은 어느 지대나 2겹으로 통일해 시각적 소음을 줄인다
+      const layers = 2;
+      for (let k = 0; k < layers; k++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: k === 0 ? '#ffb020' : '#ff3b30',
           transparent: true,
-          opacity: 0.34,
+          opacity: 0.7,
           side: THREE.DoubleSide,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
         });
-        const boundary = new THREE.Mesh(HAZARD_RING_GEO, boundaryMat);
-        boundary.rotation.x = -Math.PI / 2;
-        boundary.scale.set(radius, radius, 1);
-        boundary.position.set(h.x, y - 0.004, h.z);
-        boundary.renderOrder = 5;
-        this.hazardGroup.add(boundary);
-        // 파형은 어느 서식지나 2겹으로 통일해 시각적 소음을 줄인다
-        const layers = 2;
-        for (let k = 0; k < layers; k++) {
-          const mat = new THREE.MeshBasicMaterial({
-            color: k === 0 ? '#ffb020' : '#ff3b30',
-            transparent: true,
-            opacity: 0.7,
-            side: THREE.DoubleSide,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-          });
-          const ring = new THREE.Mesh(HAZARD_RING_GEO, mat);
-          ring.rotation.x = -Math.PI / 2;
-          ring.position.set(h.x, y + k * 0.004, h.z);
-          ring.renderOrder = 5;
-          this.hazardGroup.add(ring);
-          this.hazardRings.push({ mesh: ring, mat, phase: k / layers, base: radius });
-        }
-        // 중심 경고등
-        const core = new THREE.Mesh(
-          HAZARD_CORE_GEO,
-          new THREE.MeshBasicMaterial({ color: '#ff4d4d', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
-        );
-        core.rotation.x = -Math.PI / 2;
-        core.position.set(h.x, y + 0.02, h.z);
-        this.hazardGroup.add(core);
+        const ring = new THREE.Mesh(HAZARD_RING_GEO, mat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(h.x, y + k * 0.004, h.z);
+        ring.renderOrder = 5;
+        this.hazardGroup.add(ring);
+        this.hazardRings.push({ mesh: ring, mat, phase: k / layers, base: radius });
       }
+      // 중심 경고등
+      const core = new THREE.Mesh(
+        HAZARD_CORE_GEO,
+        new THREE.MeshBasicMaterial({ color: '#ff4d4d', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
+      );
+      core.rotation.x = -Math.PI / 2;
+      core.position.set(h.x, y + 0.02, h.z);
+      this.hazardGroup.add(core);
     }
   }
 
@@ -1685,7 +1678,7 @@ export class SimulationScene {
             y: Math.max(g, 2) * 0.001 * exag + 0.16,
             z: hs.z,
             infoId: hs.infoId,
-            badge: '모식',
+            badge: hs.basis === 'observed' ? '관측' : undefined,
             prio: 0,
           });
         }
