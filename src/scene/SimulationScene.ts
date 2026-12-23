@@ -156,6 +156,8 @@ export interface SceneState {
   floodAnimKey: number;
   /** 범례 호버 시 해당 레이어만 강조 (birds: heat|hazards|birds|hotspots, flood: water|ripple|buried|keep|stream) */
   emphasize?: string | null;
+  /** 오름 절취 주제가 켜져 있는지 — 꺼져 있으면 오름 라벨·장애물 마커를 표시하지 않는다 */
+  showOreum: boolean;
 }
 
 export type ViewPreset = 'island' | 'overview' | 'birds' | 'runway' | 'east' | 'flood' | 'oreums' | 'top' | 'north' | 'south';
@@ -1117,6 +1119,7 @@ export class SimulationScene {
     this.airportGroup.visible = true;
     this.olsGroup.visible = state.layers.ols;
     this.pathGroup.visible = state.layers.paths;
+    this.obstacleGroup.visible = state.showOreum;
 
     // 숨골 마커·온평천·침수 수면 (새 결과·재생 버튼·숨골 레이어를 다시 켤 때 상승 애니메이션 재시작)
     const floodRestart =
@@ -1601,7 +1604,7 @@ export class SimulationScene {
 
     if (show) {
       // 오름 라벨 — 현재 시나리오에서 잘리거나 장애물로 남는 오름이 우선순위를 가진다
-      state.scenario.stats.forEach((st) => {
+      if (state.showOreum) state.scenario.stats.forEach((st) => {
         // 절취·저촉이 없는 오름(예: 은월봉 — OLS 권역 밖)은 지도 라벨을 띄우지 않는다.
         // 검토 목록·상세 카드에서만 맥락으로 확인할 수 있다.
         if (st.status === 'clear') return;

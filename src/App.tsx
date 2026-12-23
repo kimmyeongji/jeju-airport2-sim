@@ -119,10 +119,16 @@ export default function App() {
   const isNoDaesusan = presetKey === 'custom' && cutIds.length === ALL_OREUM_IDS.length - 1 && !cutIds.includes('daesusan');
   // 켜진 주제에 해당하는 레이어만 씬에 넘긴다(복수 주제는 각 레이어를 동시에 표시).
   const effectiveLayers = useMemo<LayerState>(() => {
+    const hasOreum = topics.includes('oreum');
     const hasBirds = topics.includes('birds');
     const hasFlood = topics.includes('flood');
     return {
       ...layers,
+      cutColors: hasOreum && layers.cutColors,
+      ghost: hasOreum && layers.ghost,
+      ols: hasOreum && layers.ols,
+      landuse: hasOreum && layers.landuse,
+      paths: hasBirds && layers.paths,
       sumgol: hasFlood && layers.sumgol,
       heatmap: hasBirds && layers.heatmap,
       birds: hasBirds && layers.birds,
@@ -259,8 +265,9 @@ export default function App() {
       hiddenDrain: sumgolResult,
       floodAnimKey,
       emphasize,
+      showOreum: topics.includes('oreum'),
     });
-  }, [mode, scenario, fields, risk, monthIdx, hour, exag, effectiveLayers, selectedId, sumgolResult, floodAnimKey, emphasize]);
+  }, [mode, scenario, fields, risk, monthIdx, hour, exag, effectiveLayers, selectedId, sumgolResult, floodAnimKey, emphasize, topics]);
 
   useEffect(() => {
     sceneRef.current?.setAutoRotate(autoRotate);
@@ -566,7 +573,7 @@ export default function App() {
 
   return (
     <div
-      className={`app ${leftOpen ? '' : 'left-collapsed'} ${rightOpen ? '' : 'right-collapsed'}`}
+      className={`app ${leftOpen ? '' : 'left-collapsed'} ${rightOpen ? '' : 'right-collapsed'} ${topics.includes('birds') || topics.includes('flood') ? '' : 'no-timeline'}`}
     >
       {mode === 'island' ? <div className="canvas-wrap" ref={islandRef} /> : <div className="canvas-wrap" ref={containerRef} />}
 
@@ -687,6 +694,7 @@ export default function App() {
                 topics={topics}
                 activeTopic={topic}
                 onSwitchTopic={handleSwitchTopic}
+                showOreumSection={topics.includes('oreum')}
               />
             ) : topic === 'flood' ? (
               <FloodPanel
@@ -725,15 +733,17 @@ export default function App() {
             )}
           </div>
 
-          <Timeline
-            monthIdx={monthIdx}
-            hour={hour}
-            playing={playing}
-            onMonth={handleMonth}
-            onHour={setHour}
-            onPlay={() => setPlaying((p) => !p)}
-            monthRates={monthRates}
-          />
+          {(topics.includes('birds') || topics.includes('flood')) && (
+            <Timeline
+              monthIdx={monthIdx}
+              hour={hour}
+              playing={playing}
+              onMonth={handleMonth}
+              onHour={setHour}
+              onPlay={() => setPlaying((p) => !p)}
+              monthRates={monthRates}
+            />
+          )}
         </>
       )}
 

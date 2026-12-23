@@ -42,6 +42,8 @@ interface Props {
   topics?: Topic[];
   activeTopic?: Topic;
   onSwitchTopic?: (t: Topic) => void;
+  /** 오름 절취 주제가 켜져 있을 때만 오름 목록 섹션을 표시 */
+  showOreumSection?: boolean;
 }
 
 const BASIS_LABEL: Record<string, string> = {
@@ -85,6 +87,7 @@ export function RightPanel(props: Props) {
     topics,
     activeTopic,
     onSwitchTopic,
+    showOreumSection = false,
   } = props;
   const scenarioName = scenarioLabel(presetKey, isNoDaesusan);
   const curVals = chart.map((c) => (presetKey === 'none' ? c.none : presetKey === 'ols' ? c.ols : c.current));
@@ -380,7 +383,8 @@ export function RightPanel(props: Props) {
         </p>
       </section>
 
-      {/* ── 2단계: 절취 대상 오름 목록 ── */}
+      {/* ── 2단계: 절취 대상 오름 목록 (오름 절취 주제가 켜졌을 때만) ── */}
+      {showOreumSection && (
       <section className="panel-section">
         <div className="section-head">
           <h2>절취 대상 오름</h2>
@@ -458,6 +462,7 @@ export function RightPanel(props: Props) {
           </button>
         )}
       </section>
+      )}
     </aside>
   );
 }

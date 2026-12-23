@@ -45,7 +45,7 @@ const LAYER_META: { key: keyof LayerState; label: string; hint: string; dot: str
   { key: 'birds', label: '조류 에이전트', hint: '종군별 모양·색상, 개체 수는 과장', dot: '#a3e635' },
   { key: 'hotspots', label: '조류 서식지·핫스폿 라벨', hint: '이름이 붙은 서식지 6곳 · 모두 모식 범위', dot: '#5eead4' },
   { key: 'sumgol', label: '숨골 · 침수 수면', hint: '숨골 표식, 온평천(모식), 저지대 침수', dot: '#3b82f6' },
-  { key: 'labels', label: '오름 · 시설 라벨', hint: '오름 상태와 절취 깊이 표시', dot: '#e6edf7' },
+  { key: 'labels', label: '기본 시설·지형 라벨', hint: '공항·성산일출봉·우도 등 (오름 라벨은 오름 절취 주제에서 표시)', dot: '#e6edf7' },
   { key: 'landuse', label: '농지 · 사라질 농지 (리 마을)', hint: '초록=농지, 주황=계획 부지 안 농지 · 리 이름 표시', dot: 'linear-gradient(135deg,#4ade80,#f97316)' },
 ];
 
@@ -87,12 +87,15 @@ export function LeftPanel({
   const olsCut = ols.stats.filter((s) => s.status === 'cut').length;
   const olsClearNames = ols.stats.filter((s) => s.status !== 'cut').map((s) => s.name);
   // 켜진 분석 주제에 맞는 레이어만 목록에 보여준다(복수 선택 시 해당 레이어 모두 표시)
+  const hasOreum = topics.includes('oreum');
   const hasBirds = topics.includes('birds');
   const hasFlood = topics.includes('flood');
   const maxVillageCrop = Math.max(...CROPLAND_STATS.byVillage.map((v) => v.areaKm2));
   const visibleLayers = LAYER_META.filter((l) => {
     if (l.key === 'heatmap' || l.key === 'birds' || l.key === 'hotspots') return hasBirds;
     if (l.key === 'sumgol') return hasFlood;
+    if (l.key === 'paths') return hasBirds;
+    if (l.key === 'cutColors' || l.key === 'ghost' || l.key === 'ols' || l.key === 'landuse') return hasOreum;
     return true;
   });
   const panelTitle = topics.length > 1 ? '복합 분석' : topic === 'flood' ? '숨골·침수' : topic === 'oreum' ? '오름 절취' : '버드스트라이크';
@@ -107,6 +110,7 @@ export function LeftPanel({
         </button>
       </div>
 
+      {hasOreum && (
       <section className="panel-section">
         <div className="section-head">
           <h2>절취 시나리오</h2>
@@ -261,6 +265,7 @@ export function LeftPanel({
               : ' · OLS 침범 없음'}
         </p>
       </section>
+      )}
 
       {hasFlood && (
         <section className="panel-section">
@@ -299,6 +304,7 @@ export function LeftPanel({
       )}
 
       {/* 성산읍 마을 · 사라질 농지 — ESA WorldCover 2021(10m) + OSM 리 경계 기반 근사치 */}
+      {hasOreum && (
       <section className="panel-section farm-section">
         <div className="section-head">
           <h2>성산읍 마을 · 사라질 농지</h2>
@@ -355,9 +361,10 @@ export function LeftPanel({
           부지 경계는 실제 고시 도면이 아니며, OSM landuse에는 부지 내부 농지 매핑이 거의 없어(0㎢) 위성 토지피복을 사용했습니다. 실제 지적·작물·휴경과 다를 수 있습니다.
         </p>
       </section>
+      )}
 
-      {/* 표시 설정(레이어·수직 과장·내보내기)은 기본 접힘 */}
-      <details className="fold">
+      {/* 표시 설정(레이어·수직 과장·내보내기)은 오름 절취 주제가 꺼져 있으면 펼쳐 둔다 */}
+      <details className="fold" open={hasOreum ? undefined : true}>
         <summary>
           표시 설정 · 레이어 <small>수직 과장 · CSV</small>
         </summary>

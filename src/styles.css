@@ -5356,3 +5356,8 @@ details.fold[open] > summary {
     padding: 5px 8px 5px 6px;
   }
 }
+
+/* v0.13.1: 오름 절취 주제가 꺼져 타임라인이 없을 때 지도 안내 배지 위치 보정 */
+.app.no-timeline .map-hint {
+  bottom: 24px;
+}
