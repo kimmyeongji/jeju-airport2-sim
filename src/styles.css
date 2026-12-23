@@ -5709,3 +5709,103 @@ details.fold[open] > summary {
 .risk-driver b {
   color: #fde68a;
 }
+
+/* ═══════════════════ v0.17: 첫 방문 안내를 화면 중앙 큰 모달로 ═══════════════════ */
+.welcome-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: rgba(3, 7, 14, 0.56);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.welcome-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  z-index: 26;
+  width: min(560px, calc(100vw - 28px));
+  max-width: none;
+  padding: 26px 28px 24px;
+  border-radius: 22px;
+  background: rgba(9, 15, 26, 0.97);
+  border: 1px solid rgba(94, 234, 212, 0.55);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: welcomePop 0.24s ease-out;
+}
+
+@keyframes welcomePop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -47%) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.welcome-card .welcome-kicker {
+  font-size: 12px;
+  letter-spacing: 0.05em;
+}
+
+.welcome-card .welcome-title {
+  margin: 8px 0 10px;
+  font-size: 28px;
+  line-height: 1.32;
+  word-break: keep-all;
+  color: #f8fafc;
+}
+
+.welcome-card .welcome-desc {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #b9c9dc;
+}
+
+.welcome-card .welcome-actions {
+  gap: 10px;
+}
+
+.welcome-card .welcome-btn {
+  padding: 13px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  .welcome-card {
+    left: 50%;
+    right: auto;
+    top: 50%;
+    bottom: auto;
+    width: calc(100vw - 24px);
+    max-width: none;
+    padding: 20px 18px 18px;
+    border-radius: 18px;
+  }
+  .welcome-card .welcome-kicker {
+    font-size: 11px;
+  }
+  .welcome-card .welcome-title {
+    font-size: 22px;
+    margin: 6px 0 8px;
+  }
+  .welcome-card .welcome-desc {
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+  .welcome-card .welcome-actions {
+    gap: 8px;
+  }
+  .welcome-card .welcome-btn {
+    padding: 12px 8px;
+    font-size: 13px;
+  }
+}
