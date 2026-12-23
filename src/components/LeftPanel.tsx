@@ -37,16 +37,16 @@ interface Props {
 }
 
 const LAYER_META: { key: keyof LayerState; label: string; hint: string; dot: string }[] = [
-  { key: 'cutColors', label: '절취·잔존 장애물 색상', hint: '빨강=절취, 파랑=성토, 호박=OLS 초과 잔존', dot: 'linear-gradient(135deg,#ff2f8e,#f59e0b)' },
-  { key: 'ghost', label: '절취 전 지형 (고스트)', hint: '깎여 나가는 정상부를 반투명 보라색으로 표시', dot: 'rgba(176,108,255,0.7)' },
-  { key: 'ols', label: '장애물 제한표면 (OLS)', hint: '수평표면 99m·반경 4km, 접근표면', dot: '#fbbf24' },
-  { key: 'paths', label: '비행경로 · 항공기', hint: '접근(하늘색) / 출발(주황)', dot: '#38bdf8' },
-  { key: 'heatmap', label: '위험 히트맵', hint: '경로 주변 국소 기대 충돌 밀도', dot: 'linear-gradient(135deg,#22d3ee,#fde047,#ef4444)' },
-  { key: 'birds', label: '조류 에이전트', hint: '종군별 모양·색상, 개체 수는 과장', dot: '#a3e635' },
-  { key: 'hotspots', label: '조류 서식지·핫스폿 라벨', hint: '이름이 붙은 서식지 6곳 · 모두 모식 범위', dot: '#5eead4' },
-  { key: 'sumgol', label: '숨골 · 침수 수면', hint: '숨골 표식, 온평천(모식), 저지대 침수', dot: '#3b82f6' },
-  { key: 'labels', label: '기본 시설·지형 라벨', hint: '공항·성산일출봉·우도 등 (오름 라벨은 오름 절취 주제에서 표시)', dot: '#e6edf7' },
-  { key: 'landuse', label: '농지 · 사라질 농지 (리 마을)', hint: '초록=농지, 주황=계획 부지 안 농지 · 리 이름 표시', dot: 'linear-gradient(135deg,#4ade80,#f97316)' },
+  { key: 'cutColors', label: '깎인 곳·남은 장애물 색', hint: '빨강=깎은 곳, 파랑=메운 곳, 호박=높이 제한보다 높게 남은 곳', dot: 'linear-gradient(135deg,#ff2f8e,#f59e0b)' },
+  { key: 'ghost', label: '공사 전 지형(반투명 고스트)', hint: '깎여 나가는 원래 산 모양을 반투명 보라색으로 표시', dot: 'rgba(176,108,255,0.7)' },
+  { key: 'ols', label: '높이 제한선 (OLS)', hint: '활주로 주변에서 지켜야 하는 높이 한계(99m·반경 4km 등)', dot: '#fbbf24' },
+  { key: 'paths', label: '비행경로 · 항공기', hint: '착륙 접근(하늘색) / 이륙 출발(주황)', dot: '#38bdf8' },
+  { key: 'heatmap', label: '위험 열점(히트맵)', hint: '비행 경로 주변에서 충돌 위험이 높게 계산된 곳', dot: 'linear-gradient(135deg,#22d3ee,#fde047,#ef4444)' },
+  { key: 'birds', label: '나는 새들', hint: '종류별 모양·색이 다릅니다. 실제보다 크고 많이 그렸습니다', dot: '#a3e635' },
+  { key: 'hotspots', label: '서식지·관측 밀집 라벨', hint: '공개 지도 좌표 3곳 + 관측 기록이 많이 모인 곳 2곳', dot: '#5eead4' },
+  { key: 'sumgol', label: '숨골 · 침수 지역', hint: '숨골 표시, 온평천(가정 위치), 물이 고이는 낮은 땅', dot: '#3b82f6' },
+  { key: 'labels', label: '공항·지형 이름표', hint: '공항·성산일출봉·우도 등 (오름 이름표는 오름 절취 주제에서 표시)', dot: '#e6edf7' },
+  { key: 'landuse', label: '농지 · 사라질 농지 (마을 이름)', hint: '초록=농지, 주황=공항 부지 안에 들어가는 농지 · 마을 이름 표시', dot: 'linear-gradient(135deg,#4ade80,#f97316)' },
 ];
 
 const FARM_CLASS_KO: Record<string, string> = { tree: '산림', cropland: '농지', grass: '초지', built: '시가지', bare: '나지' };
@@ -188,13 +188,13 @@ export function LeftPanel({
             </button>
           </div>
           <p>
-            OLS를 넘는 <b>{olsCut}개 오름</b>의 정상부를 허용고도(수평표면 99m·원추표면)까지 절취한다.{' '}
+            높이 제한(OLS)을 넘는 <b>{olsCut}개 오름</b>의 꼭대기를 정해진 높이 한계(활주로 주변 99m 등)까지 깎는다.{' '}
             {olsClearNames.length > 0 && (
               <>
-                <b>{olsClearNames.join(', ')}</b>은 단순화 OLS 허용고도보다 낮아 제외된다.{' '}
+                <b>{olsClearNames.join(', ')}</b>은 단순화한 높이 한계보다 낮아 제외된다.{' '}
               </>
             )}
-            실측 DEM 높이와 보도된 절취량 40~100m를 나란히 비교.
+            실측 지형 높이와 보도된 깎기 깊이 40~100m를 나란히 비교합니다.
           </p>
           <div className="scenario-stats">
             <span>
@@ -233,11 +233,11 @@ export function LeftPanel({
         {/* 현재 시나리오 요약 — 큰 카드 4장 대신 한 줄 요약 */}
         <div className="mini-stats" aria-label="현재 시나리오 요약">
           <div>
-            <span>총 절취</span>
+            <span>총 깎기</span>
             <b className="rose">{formatVolume(scenario.totalCutM3)}</b>
           </div>
           <div>
-            <span>성토</span>
+            <span>메우기(성토)</span>
             <b className="blue">{formatVolume(scenario.totalFillM3)}</b>
           </div>
           <div>
@@ -248,7 +248,7 @@ export function LeftPanel({
             </b>
           </div>
           <div>
-            <span>잔존 OLS 저촉</span>
+            <span>높이 제한 초과</span>
             <b className={scenario.obstacleCount ? 'amber' : 'green'}>
               {scenario.obstacleCount}
               <small>곳</small>
@@ -271,7 +271,7 @@ export function LeftPanel({
         <section className="panel-section">
           <div className="section-head">
             <h2>숨골 · 침수 시나리오</h2>
-            <span className="section-tag">모식 모델 · 입력</span>
+            <span className="section-tag">가정으로 계산 · 직접 바꿔 보기</span>
           </div>
           <div className="seg" role="group" aria-label="숨골 시나리오">
             <button className={hiddenDrainMode === 'preserve' ? 'active' : ''} onClick={() => onHiddenDrainMode('preserve')}>
@@ -297,8 +297,8 @@ export function LeftPanel({
           </div>
           <p className="sumgol-note">
             {hiddenDrainMode === 'buried'
-              ? `부지 안 숨골 ${sumgolResult.buriedCount}곳과 온평천(모식) ${SUMGGOL_FACTS.streamKm}km가 사라져 빗물이 저지대 3개 구역(온평리·신산리·수산리 남부)에 고인다고 가정합니다. 수위·면적은 「분석」에서 확인하세요.`
-              : '숨골과 온평천(모식)이 빗물을 지하·바다로 배수해 지표 침수가 없다고 가정했습니다.'}
+              ? `부지 안 숨골 ${sumgolResult.buriedCount}곳과 온평천(가정 위치) ${SUMGGOL_FACTS.streamKm}km가 사라져 빗물이 저지대 3개 구역(온평리·신산리·수산리 남부)에 고인다고 가정합니다. 수위·면적은 「분석」에서 확인하세요.`
+              : '숨골과 온평천(가정 위치)이 빗물을 땅속·바다로 빼내 지표에 물이 고이지 않는다고 가정했습니다.'}
           </p>
         </section>
       )}
@@ -308,7 +308,7 @@ export function LeftPanel({
       <section className="panel-section farm-section">
         <div className="section-head">
           <h2>성산읍 마을 · 사라질 농지</h2>
-          <span className="section-tag">위성 토지피복 10m</span>
+          <span className="section-tag">위성사진 분류 10m</span>
         </div>
         <button
           type="button"

@@ -96,7 +96,7 @@ export function TopBar({
     : SUBTITLE[topic];
   const badge =
     mode === 'island'
-      ? '실측 지형 모형 · v0.13'
+      ? '실측 지형 모형 · v0.14'
       : multi
         ? '복합 분석 · 가정 기반'
         : topic === 'birds'
@@ -108,10 +108,24 @@ export function TopBar({
     <header className={`topbar mode-${mode} ${mode === 'detail' ? detailTopicClass : ''}`}>
       <div className="brand">
         <div className="brand-mark" aria-hidden>
-          <svg viewBox="0 0 40 40" width="34" height="34">
-            <circle cx="20" cy="20" r="19" fill="rgba(255,77,109,0.12)" stroke="rgba(255,77,109,0.55)" strokeWidth="1.2" />
-            <path d="M4 27 L13 15 L19 22 L25 11 L36 27 Z" fill="none" stroke="#ff8a5c" strokeWidth="1.8" strokeLinejoin="round" />
-            <path d="M15 6 L15 8.8 L12 9.6 L12 10.6 L15 10.2 L15 11.2 L10.6 11.6 L10.6 12.4 L17 12 L17 6 Z" fill="#e6edf7" />
+          {/* 홈페이지(nojeju2ndairport.com/assets/logo.svg) 로고 — 흰 배경 제거, 어두운 헤더에서 보이도록 기체를 밝은 색으로 반전 */}
+          <svg viewBox="0 0 220 220" width="44" height="44">
+            <circle cx="138" cy="122" r="74" fill="#ef1d27" />
+            <circle cx="138" cy="122" r="28" fill="none" stroke="#cbd5e1" strokeWidth="16" opacity="0.55" />
+            <g fill="#f5f7fb" transform="rotate(-52 108 110)">
+              <path d="M18 88c6-5 16-5 22 0l58 46 70-11c7-1 13 0 18 4l10 9-92 25-18 35-17-4 8-35-50-38c-6-5-9-14-7-22z" />
+              <path d="M81 87 121 11c3-5 8-8 14-7l10 1-22 88z" />
+              <path d="m73 98-44-34c-3-2-4-6-3-9l4-13 57 37z" />
+              <path d="m94 118-20-2-20 15 6 7 22-6z" />
+            </g>
+            <g fontFamily="'Arial Black', 'Helvetica Neue', Arial, sans-serif" fontWeight="900" textAnchor="middle">
+              <text x="136" y="116" fontSize="38" fill="#ffffff">
+                제2공항
+              </text>
+              <text x="136" y="162" fontSize="56" fill="#ffffff">
+                OUT
+              </text>
+            </g>
           </svg>
         </div>
         <div className="brand-text">

@@ -4036,12 +4036,12 @@ details.fold[open] > summary {
   border: 1px dashed rgba(192, 132, 252, 0.7);
 }
 
-.hl-chip.hl-model {
+.hl-chip.hl-observed {
   border-color: rgba(255, 176, 32, 0.38);
   color: #ffe6b0;
 }
 
-.hl-chip.hl-model:hover {
+.hl-chip.hl-observed:hover {
   background: rgba(70, 45, 8, 0.8);
   border-color: rgba(255, 176, 32, 0.8);
 }

@@ -3,7 +3,8 @@
  * 문구만 다듬고 싶을 때 이 파일만 수정하면 화면(히어로 한 줄 해설, 상세 카드, 해설 드로어, 용어집)에
  * 모두 반영된다. 수치는 기존 데이터·시뮬레이션 결과에서 실시간으로 가져온다.
  */
-import { BIRD_HOTSPOTS, BIRD_SPECIES, migrationOf, type BirdId } from '../data/birds';
+import { BIRD_SPECIES, HABITAT_SITES, migrationOf, type BirdId } from '../data/birds';
+import { OBSERVED_CLUSTERS } from '../data/birdSpatial';
 import { GBIF_OBS } from '../data/birdObservations';
 import { JEJU_ISLAND, LANDMARKS, OREUMS, PLACES, SITE } from '../data/site';
 import { FLOOD_ASSUMPTIONS, FLOOD_ZONES, SUMGGOL_FACTS, SUMGGOL_POINTS } from '../data/sumgol';
@@ -223,6 +224,9 @@ function oreumCard(o: (typeof OREUMS)[number], st: OreumStat, ctx: InfoContext):
   };
 }
 
+const CL_FARM = OBSERVED_CLUSTERS[0];
+const CL_COAST = OBSERVED_CLUSTERS[1];
+
 const HABITAT_INFO: Record<
   string,
   { category: string; title: string; subtitle: string; summary: string; species: BirdId[]; badges: InfoBadge[]; extra?: string | string[] }
@@ -232,78 +236,63 @@ const HABITAT_INFO: Record<
     title: '하도종달 철새도래지',
     subtitle: '구좌읍 하도리~종달리 연안 · 제2공항 예정지 북쪽 약 10km',
     summary:
-      '제주 동쪽 해안의 대표 철새 서식지입니다. 동아시아–대양주 철새이동경로(EAAF)를 따라 봄에는 남→북(북상), 가을에는 북→남(남하)하는 철새가 들르는 경유·월동지로 알려져 있습니다. 이 모델에서는 예정지 북쪽 해안과 북측 접근 구간이 가까워, 철새가 활주로로 접근하는 경로의 핵심 위험 요인으로 다뤄집니다.',
+      '제주 동쪽 해안의 대표 철새 서식지입니다. 동아시아–대양주 철새이동경로(EAAF)를 따라 봄에는 남→북(북상), 가을에는 북→남(남하)하는 철새가 들르는 경유·월동지로 알려져 있습니다. 이 모델에서는 GBIF 좌표 관측 기록의 커널 밀도를 공간 분포로 사용하며, 하도·종달 연안은 관측 밀집 지대 중 하나입니다.',
     species: ['migrant', 'gull'],
     badges: [
-      { kind: 'real', note: '하도·종달리 해안 위치(OpenStreetMap 좌표 기반)' },
+      { kind: 'real', note: '하도·종달리 해안 위치(OpenStreetMap 좌표)' },
       { kind: 'real', note: '공간 분포: GBIF 좌표 기록(2010–2026) 커널 밀도 기반 — 탐조 노력 편향 포함' },
-      { kind: 'schematic', note: '지도 라벨·파형의 위치·범위 표시는 모식 — 실제 조사·보호구역 경계가 아님' },
       { kind: 'model', note: '개체수(공기 기둥 밀도)·고도분포·충돌 단면적은 합성 가정' },
     ],
     extra:
-      '이동 방향(봄 남→북 / 가을 북→남)은 EAAF의 일반적 방향을 참고했을 뿐, 이 모델의 월별 도래량·서식지 분포는 실제 조류 조사(개체수·가락지·GPS 추적)에서 나온 값이 아닙니다.',
+      '이동 방향(봄 남→북 / 가을 북→남)은 EAAF의 일반적 방향을 참고했습니다. 관측 기록 수는 개체수가 아니며 탐조 노력이 많은 해안·마을에 치우칩니다.',
   },
   'habitat:ojo': {
     category: '철새 서식지',
     title: '오조리 철새도래지',
     subtitle: '성산읍 오조리 · 오조천 하구(한도교 일대)',
     summary:
-      '성산일출봉 서쪽 오조천 하구와 주변 농경지·습지는 월동 오리류와 도요·물떼새가 머무는 제주 동부 해안의 철새 도래지로 알려져 있습니다. 하도리·성산과 함께 동부 해안 철새 서식지 벨트를 이룹니다. 이 시뮬레이터에서는 위치를 참고용으로 표시하며, 기대 충돌 계산의 별도 핫스폿 밀도에는 반영하지 않았습니다.',
+      '성산일출봉 서쪽 오조천 하구와 주변 농경지·습지는 월동 오리류와 도요·물떼새가 머무는 제주 동부 해안의 철새 도래지로 알려져 있습니다. 이 라벨은 OpenStreetMap 좌표 기반 위치 표시이며, 주변의 GBIF 관측 기록은 공간 분포(커널 밀도)에 자동 반영됩니다.',
     species: [],
     badges: [
       { kind: 'real', note: '오조리·오조천 하구 위치(OpenStreetMap 좌표 기반 대표 지점)' },
-      { kind: 'schematic', note: '지도 라벨·표시 위치는 모식 — 실제 조사·보호구역 경계가 아님' },
-      { kind: 'model', note: '이 지점의 개체수·도래량은 위험 계산에 별도 반영하지 않음(위치 참고용)' },
+      { kind: 'model', note: '이 지점의 개체수·도래량은 별도 수동 가중하지 않음(공간 분포는 GBIF 기록 전체로 계산)' },
     ],
-    extra:
-      '오조리 철새도래지는 하도리·성산과 함께 제주 동부 해안의 철새 서식지 벨트로 언급되는 곳입니다. 이 모델의 서식지 분포·개체수는 실제 조사가 아닌 모식·합성 가정이며, 오조리는 라벨·위치만 추가한 상태입니다.',
+    extra: '오조리 철새도래지는 하도리·성산과 함께 제주 동부 해안의 철새 서식지 벨트로 언급되는 곳입니다. 위치는 공개 좌표 기반이며 공식 보호구역 경계는 아닙니다.',
   },
   'habitat:udo': {
     category: '철새 서식지',
     title: '우도 연안 서식지',
-    subtitle: '성산일출봉 동쪽 바다의 섬 주변 · 모식 위치',
-    summary: '우도 주변 해안과 갯바위는 갈매기류와 이동 철새가 쉬어 가는 곳으로 가정한 서식지입니다. 성산일출봉·하도종달과 함께 동부 해안의 위험 요인을 이룹니다.',
+    subtitle: '성산일출봉 동쪽 바다의 섬 주변',
+    summary: '우도 주변 해안과 갯바위는 갈매기류와 이동 철새가 쉬어 가는 곳으로 알려져 있습니다. 지도 라벨은 우도 서쪽 연안의 대표 지점 표시이며, 주변 GBIF 관측 기록은 공간 분포에 자동 반영됩니다.',
     species: ['gull', 'migrant'],
     badges: [
       { kind: 'real', note: '우도 섬 위치·지형(SRTM DEM, 공개 지형정보) 및 GBIF 좌표 기록 기반 공간 분포' },
-      { kind: 'schematic', note: '지도 라벨·파형의 연안 범위 표시는 모식' },
       { kind: 'model', note: '개체수(공기 기둥 밀도)·고도분포·충돌 단면적은 합성 가정' },
     ],
+    extra: '우도 연안 관측 기록은 다른 해안 밀집 지대(하도·종달, 오조리, 성산 동쪽)보다 상대적으로 적습니다.',
   },
   'hotspot:gull-coast': {
-    category: '조류 핫스폿',
-    title: '연안 갈매기 취식지',
-    subtitle: '예정지 동쪽 해안 · 모식 위치',
-    summary: '활주로 동쪽 연안에서 갈매기류가 먹이를 찾는다고 가정한 핫스폿입니다. 활주로와 가까워 갈매기류 위험의 중심이 됩니다.',
-    species: ['gull'],
+    category: 'GBIF 관측 밀집 지대',
+    title: CL_COAST.name,
+    subtitle: `성산 동쪽 해안 · 관측 기록 중심 (${CL_COAST.records.toLocaleString()}건, 반경 2.5km)`,
+    summary: `GBIF 좌표 기록을 0.25km 격자 가우시안 커널(σ=1km)로 누적했을 때 상위 봉우리 중 하나입니다. 반경 2.5km 안 기록 ${CL_COAST.records.toLocaleString()}건(갈매기 ${CL_COAST.groups.gull} · 철새 ${CL_COAST.groups.migrant} · 텃새 ${CL_COAST.groups.resident} · 맹금 ${CL_COAST.groups.raptor})이 모여 있으며, 관측 노력이 많은 탐조 지점의 영향을 받습니다.`,
+    species: ['gull', 'migrant', 'resident'],
     badges: [
-      { kind: 'real', note: '해안선·지형은 SRTM DEM 실측, 공간 분포는 GBIF 좌표 기록 기반' },
-      { kind: 'schematic', note: '취식지 라벨·파형의 위치·범위는 모식' },
-      { kind: 'model', note: '개체 수·활동 시각·충돌 단면적은 합성 가정' },
-    ],
-  },
-  'hotspot:wetland': {
-    category: '조류 핫스폿',
-    title: '하천·농경지 저습지',
-    subtitle: '예정지 남쪽 · 모식 위치',
-    summary: '예정지 남쪽 하천과 농경지의 저습지로, 도요·물떼새·오리류 같은 이동 철새가 쉬어 가는 곳으로 가정했습니다. 남측 접근 구간과 가깝습니다.',
-    species: ['migrant', 'resident'],
-    badges: [
-      { kind: 'real', note: '지형·하천 주변 지형은 SRTM DEM 실측, 공간 분포는 GBIF 좌표 기록 기반' },
-      { kind: 'schematic', note: '저습지 라벨·파형의 위치·범위는 모식' },
-      { kind: 'model', note: '개체 수·고도분포·충돌 단면적은 합성 가정' },
+      { kind: 'real', note: '위치·기록 수: GBIF class Aves 좌표 기록(2010–2026, 2026-12-23 조회)' },
+      { kind: 'real', note: '해안선·지형은 SRTM DEM 실측' },
+      { kind: 'model', note: '개체 수·활동 시각·충돌 단면적은 합성 가정 / 기록 수는 개체수 아님' },
     ],
   },
   'hotspot:farm': {
-    category: '조류 핫스폿',
-    title: '종달·성산 연안 농경지',
-    subtitle: '하도종달과 성산일출봉 사이 · 모식 위치',
-    summary: '하도종달 철새도래지와 성산일출봉 사이 농경지로, 철새가 이동 중 들르는 완충 서식지로 가정했습니다.',
-    species: ['migrant'],
+    category: 'GBIF 관측 밀집 지대',
+    title: CL_FARM.name,
+    subtitle: `하도종달과 성산일출봉 사이 · 관측 기록 중심 (${CL_FARM.records.toLocaleString()}건, 반경 2.5km)`,
+    summary: `GBIF 좌표 기록의 커널 밀도 상위 봉우리입니다. 반경 2.5km 안 기록 ${CL_FARM.records.toLocaleString()}건(갈매기 ${CL_FARM.groups.gull} · 철새 ${CL_FARM.groups.migrant} · 텃새 ${CL_FARM.groups.resident} · 맹금 ${CL_FARM.groups.raptor})이 모여 있으며, 하도종달과 성산 사이 농경지·연안에 탐조 기록이 집중된 결과입니다(개체수가 아닌 기록 수).`,
+    species: ['migrant', 'resident', 'gull'],
     badges: [
-      { kind: 'real', note: '지형은 SRTM DEM 실측, 공간 분포는 GBIF 좌표 기록 기반' },
-      { kind: 'schematic', note: '서식지 라벨·파형의 위치·범위는 모식' },
-      { kind: 'model', note: '개체 수·고도분포·충돌 단면적은 합성 가정' },
+      { kind: 'real', note: '위치·기록 수: GBIF class Aves 좌표 기록(2010–2026, 2026-12-23 조회)' },
+      { kind: 'real', note: '지형은 SRTM DEM 실측' },
+      { kind: 'model', note: '개체 수·고도분포·충돌 단면적은 합성 가정 / 기록 수는 개체수 아님' },
     ],
   },
 };
@@ -311,10 +300,9 @@ const HABITAT_INFO: Record<
 function habitatCard(id: string, ctx: InfoContext): InfoCardData | null {
   const info = HABITAT_INFO[id];
   if (!info) return null;
-  const spot = (Object.keys(BIRD_HOTSPOTS) as BirdId[]).flatMap((sp) => BIRD_HOTSPOTS[sp]).find((h) => h.infoId === id);
-  // 핫스폿에 없는 서식지(예: 오조리 — 위치만 표시)는 PLACES 좌표로 ARP까지 거리를 계산한다
-  const place = PLACES.find((p) => p.id === id.replace('habitat:', '') || (id === 'habitat:udo' && p.id === 'udo-coast'));
-  const distKm = spot ? Math.hypot(spot.x, spot.z) : place ? Math.hypot(place.x, place.z) : null;
+  const site = HABITAT_SITES.find((s) => s.infoId === id);
+  const cluster = OBSERVED_CLUSTERS.find((c) => c.infoId === id);
+  const distKm = site ? Math.hypot(site.x, site.z) : null;
   const spShares = riskSharesFor(ctx.risk, info.species);
   const seasonIdx = ctx.monthIdx;
   const seasonNotes = info.species
@@ -332,12 +320,21 @@ function habitatCard(id: string, ctx: InfoContext): InfoCardData | null {
     summary: info.summary,
     metrics: [
       { label: '예정지(ARP)까지 거리', value: distKm != null ? `약 ${distKm.toFixed(1)}km` : '—', note: '모의 좌표 기준 직선거리' },
+      ...(cluster
+        ? [
+            {
+              label: '반경 2.5km 관측 기록',
+              value: `${cluster.records.toLocaleString()}건`,
+              note: `위도 ${cluster.lat.toFixed(3)} · 경도 ${cluster.lon.toFixed(3)} · 개체수 아님`,
+            },
+          ]
+        : []),
       ...spShares.map((s) => ({ label: `${s.name} 위험 비중`, value: `${s.share}%`, note: `${MONTHS[ctx.monthIdx]} ${fmtHour(ctx.hour)} 기준`, tone: 'amber' as const })),
       { label: '현재 월 도래 지수', value: seasonNotes[0] ? seasonNotes[0].replace(/^.*도래 지수 /, '') : '—', note: seasonNotes.join(' · ') },
     ],
     badges: info.badges,
     extra: [
-      '지도에서는 점선 배지가 붙은 라벨(서식지·핫스폿)이 모두 모식 위치입니다. 범례의 "지도 기호 읽는 법"에서 원형 파형·붉은 새의 의미를 확인할 수 있습니다.',
+      '지도에서 서식지·관측 밀집 라벨은 공개 좌표(OSM)와 GBIF 관측 기록의 커널 밀도 봉우리에서 나온 것입니다. 원형 파형은 관측 밀집 반경을 참고한 표시이며, 범례의 "지도 기호 읽는 법"에서 자세히 확인할 수 있습니다.',
       ...(info.extra ? (Array.isArray(info.extra) ? info.extra : [info.extra]) : []),
     ],
   };
@@ -431,7 +428,7 @@ function monthCard(monthIdx: number, ctx: InfoContext): InfoCardData {
       { kind: 'real', note: '계절 도래 지수·공간 분포: GBIF 실제 관측 기록(계절 31,805건, 좌표 31,849건) 기반 — 관측 노력 편향 포함' },
       { kind: 'model', note: '일중 활동·고도분포·개체수·충돌 단면적은 합성 가정' },
       { kind: 'real', note: '지형·해안선은 SRTM DEM 실측' },
-      { kind: 'model', note: '연평균 4.0건/만기 보정 K값에 따라 절대값이 달라짐' },
+      { kind: 'real', note: '절대 규모 보정: 제주공항 보고 조류충돌 발생률 0.013%(만기 약 1.3건) 기준 — 미보고 누락 가능' },
     ],
     extra: [
       '이동 방향: ' + (mig.dirZ === -1
@@ -579,11 +576,11 @@ export const PRINCIPLES: Record<'oreum' | 'birds' | 'flood', { title: string; le
   },
   birds: {
     title: '버드스트라이크 — 왜 제주 동쪽 해안이 문제인가',
-    lead: '공항 주변을 나는 새는 엔진 흡입·조종사 조종 상실·기체 손상을 일으킵니다. 이 모델은 "어떤 새가, 언제, 어느 고도에서, 어느 비행 구간에 많은가"를 곱해 기대 충돌 건수를 추정합니다. 계절 지수와 공간 분포는 GBIF 실제 관측 기록(계절 31,805건, 좌표 31,849건)에서 가져왔지만, 개체수(공기 기둥 밀도)·고도분포·충돌 단면적·일중 활동·연평균 보정 K값은 여전히 합성 가정이며, 이동 방향은 EAAF의 일반적 방향을 참고했습니다.',
+    lead: '공항 주변을 나는 새는 엔진 흡입·조종사 조종 상실·기체 손상을 일으킵니다. 이 모델은 "어떤 새가, 언제, 어느 고도에서, 어느 비행 구간에 많은가"를 곱해 기대 충돌 건수를 추정합니다. 계절 지수와 공간 분포는 GBIF 실제 관측 기록(계절 31,805건, 좌표 31,849건)에서 가져왔고 절대 규모는 제주공항 보고 발생률(0.013%)에 맞췄지만, 개체수(공기 기둥 밀도)·고도분포·충돌 단면적·일중 활동은 여전히 합성 가정이며, 이동 방향은 EAAF의 일반적 방향을 참고했습니다.',
     blocks: [
       {
         heading: '실제 조류 조사를 보고 만든 모델인가?',
-        body: '이제 공간 분포까지 실제 관측 기록으로 검증·교체했습니다. (1) 계절 도래 지수는 GBIF 관측 기록(성산읍 일대 Aves 31,805건, 2026-12-22 조회, eBird 약 70%)의 월별 기록 수를 종군별 상대 지수(평균=1)로 정규화합니다. (2) 공간 분포는 GBIF의 좌표 포함 기록(2010–2026, 24×24km 권역, 32,432건 중 31,849건 사용)을 0.25km 격자에 가우시안 커널(σ=1km)로 합산해 육지 평균=1로 정규화한 상대 밀도입니다. 2010–2022년 기록으로 만든 분포에서 2023–2026년 기록 위치의 밀도가 격자 평균보다 12.3–21.5배 높았고, 기존 모식 핫스폿(2σ)은 실제 기록의 29.9–44.1%만 덮고 있었습니다. (3) 하도종달·성산·우도·오조리의 해안 위치는 OpenStreetMap 좌표, 지형은 SRTM 실측입니다. (4) 그러나 기록 수는 개체수가 아니며 eBird·iNaturalist 등 탐조 노력이 많은 해안·마을에 치우칩니다(존재 기록 편향). 비행 고도분포, 종별 개체수(공기 기둥 밀도), 충돌 단면적, 일중 활동 곡선, 절취 영향, 연평균 보정 K값은 여전히 합성 [가정]입니다. 항공 충돌 통계·가락지·GPS 추적·레이더 조사로 보완해야 절대적 정량 예측이 됩니다. 지도 라벨의 점선 "모식" 배지는 라벨·파형의 위치·범위가 개념 표시임을, 상세 카드의 "시뮬레이션 추정" 배지는 모델 계산값임을 뜻합니다.',
+        body: '이제 공간 분포까지 실제 관측 기록으로 검증·교체했습니다. (1) 계절 도래 지수는 GBIF 관측 기록(성산읍 일대 Aves 31,805건, 2026-12-22 조회, eBird 약 70%)의 월별 기록 수를 종군별 상대 지수(평균=1)로 정규화합니다. (2) 공간 분포는 GBIF의 좌표 포함 기록(2010–2026, 24×24km 권역, 32,432건 중 31,849건 사용)을 0.25km 격자에 가우시안 커널(σ=1km)로 합산해 육지 평균=1로 정규화한 상대 밀도입니다. 2010–2022년 기록으로 만든 분포에서 2023–2026년 기록 위치의 밀도가 격자 평균보다 12.3–21.5배 높았고, 기존 모식 핫스폿(2σ)은 실제 기록의 29.9–44.1%만 덮고 있었습니다. (3) 하도종달·성산·우도·오조리의 해안 위치는 OpenStreetMap 좌표, 지형은 SRTM 실측입니다. (4) 기록 수는 개체수가 아니며 eBird·iNaturalist 등 탐조 노력이 많은 해안·마을에 치우칩니다(존재 기록 편향). (5) 절대 규모 보정은 제주공항에 보고된 조류충돌 발생률 0.013%(운항 편당 ≈ 만기 1만 회당 1.3건, 한국공항공사 자료 보도)를 기준으로 삼았습니다. 미보고 누락이 있고 기존 공항의 통제·퇴치 환경에서의 값입니다. (6) 비행 고도분포, 종별 개체수(공기 기둥 밀도), 충돌 단면적, 일중 활동 곡선, 절취 영향은 여전히 합성 [가정]입니다. 가락지·GPS 추적·레이더 조사로 더 보완해야 합니다. 지도 라벨의 점선 "관측" 배지는 GBIF 관측 기록 밀집 지대(개념 경계 아님, 기록 분포)를 뜻합니다.',
       },
       {
         heading: '왜 하도종달인가',
@@ -676,7 +673,7 @@ export const DATA_LIMITS: { heading: string; items: string[] }[] = [
   {
     heading: '시뮬레이션 추정 (가정에 따라 달라지는 것)',
     items: [
-      '버드스트라이크: 일중 활동, 고도분포(Gamma), 종별 개체수(공기 기둥 밀도), 충돌 단면적, 절취·부지 유인 반응, 연평균 4.0건/만기 보정 K값 — 계절 지수와 공간 분포(GBIF 관측 기록 기반)를 제외하면 합성 가정. 관측 기록 수는 개체수가 아니며 탐조 노력 편향이 있고, 비행 고도·실제 충돌 통계와 직결되지 않음',
+      '버드스트라이크: 일중 활동, 고도분포(Gamma), 종별 개체수(공기 기둥 밀도), 충돌 단면적, 절취·부지 유인 반응 — 계절 지수·공간 분포(GBIF 관측 기록)와 절대 규모 보정 기준(제주공항 보고 발생률 0.013% ≈ 1.3건/만기)을 제외하면 합성 가정. 보고 건수는 미보고 누락이 있고 관측 기록 수는 개체수가 아님',
       '철새 이동: 봄 남→북(북상)·가을 북→남(남하) 방향과 사계절 구분은 동아시아–대양주 철새이동경로(EAAF)의 일반적 방향을 참고했을 뿐, 실제 개체 이동 추적이 아님. 사계절 경계(3–5월 봄, 6–7월 여름, 8–11월 가을, 12–2월 겨울)는 일반적 구분',
       '토지피복·농지: ESA WorldCover 2021은 2021년 위성 분류(10m)로 실제 지적·작물·휴경과 다를 수 있고, 부지 경계는 모델의 단순화 경계(실제 고시 도면 아님)이므로 사라질 농지 1.35㎢는 근사치. OSM landuse에는 부지 내부 농지 매핑이 거의 없었음(0㎢)',
       '숨골 침수: 부지 유출계수 0.7, 서쪽 고지 유효 유출 면적 1.2km², 구역 배분 45/30/25%, 지하수·하천 유량·조위·배수시설 미반영',

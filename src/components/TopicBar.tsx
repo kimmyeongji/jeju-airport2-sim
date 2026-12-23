@@ -139,7 +139,7 @@ export function MapHint({ topics, topic, monthIdx }: { topics: Topic[]; topic: T
                 {mig.dirZ === -1 ? '↑ 봄 북상(남→북)' : '↓ 가을 남하(북→남)'} ·{' '}
               </b>
             )}
-            <b>원형 파형</b> = 서식지 <b>영향권</b>(모식) · <b>붉은 새</b> = 항공기 접촉 가능
+            <b>원형 파형</b> = 관측 밀집 지대 <b>영향권</b> · <b>붉은 새</b> = 항공기 접촉 가능
           </span>
         </>
       )}

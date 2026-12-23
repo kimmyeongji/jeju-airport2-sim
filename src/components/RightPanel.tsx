@@ -53,15 +53,15 @@ const BASIS_LABEL: Record<string, string> = {
 };
 
 const BIRD_LEGEND: { key: string; swatch: string; title: string; desc: string; icon?: string }[] = [
-  { key: 'heat', swatch: 'ml-heat', title: '붉은 빛무리', desc: '위험 열점 — 비행경로 주변에서 기대 충돌 밀도가 높은 공기층이 점멸합니다.' },
+  { key: 'heat', swatch: 'ml-heat', title: '붉은 빛무리', desc: '위험 열점 — 비행 경로 주변에서 충돌 위험이 높게 계산된 공기층이 밝게 깜빡입니다.' },
   {
     key: 'hazards',
     swatch: 'ml-ring',
     title: '퍼지는 원형 파형',
-    desc: '서식지·핫스폿의 영향권(모식). 바깥 고정 테두리가 최대 범위이고 파형은 그 안을 퍼집니다. 강한 서식지일수록 큽니다.',
+    desc: 'GBIF 관측 기록이 많이 모인 2곳 주변의 범위 표시입니다. 바깥 테두리 안에서 파형이 퍼집니다.',
   },
-  { key: 'birds', swatch: 'ml-bird', title: '붉은·주황 새', desc: '지금 항공기와 접촉 가능한 거리(수평 0.3km·수직 60m 이내)에 있는 새만 종과 관계없이 붉은~주황색으로 표시합니다. 그 밖의 새는 종군별 모양·색(아래)입니다.', icon: 'bird' },
-  { key: 'hotspots', swatch: 'ml-warn', title: '서식지 라벨 (모식 배지)', desc: '하도종달·오조리·우도 연안 등 이름이 붙은 서식지·핫스폿입니다. 점선 "모식" 배지는 실제 조사 경계가 아닌 개념 위치임을 뜻하며, 파형이 퍼지는 곳에는 모두 라벨이 있습니다.', icon: '⚠' },
+  { key: 'birds', swatch: 'ml-bird', title: '붉은·주황 새', desc: '지금 항공기와 부딪힐 수 있는 거리(수평 0.3km·수직 60m 이내)에 있는 새만 붉은~주황색으로 표시합니다. 나머지 새는 종류별 모양·색입니다.', icon: 'bird' },
+  { key: 'hotspots', swatch: 'ml-warn', title: '서식지·관측 밀집 라벨', desc: '공개 지도 좌표(OSM) 3곳(하도종달·오조리·우도 연안)과 GBIF 관측 기록이 많이 모인 곳 2곳(종달·성산 농경지, 성산 동쪽 연안)입니다. 점선 "관측" 배지는 기록이 많이 모인 곳이라는 뜻입니다.', icon: '⚠' },
 ];
 
 export function RightPanel(props: Props) {
@@ -142,14 +142,14 @@ export function RightPanel(props: Props) {
               {risk.expectedPer10k.toFixed(1)}
               <small>건</small>
             </div>
-            <div className="risk-unit">만기 10,000회당 기대 충돌</div>
+            <div className="risk-unit">이착륙 1만 번당 예상 충돌 건수</div>
           </div>
           <div className="risk-ci">
-            <span>포아송 90% 구간 · 4만 회 기준</span>
+            <span title="같은 조건으로 4만 번 반복했을 때 결과가 들어갈 법한 90% 범위입니다. 우연히 달라지는 정도만 반영합니다.">90% 예상 범위 · 4만 회 반복 기준</span>
             <b>
               {risk.lowPer10k.toFixed(1)} – {risk.highPer10k.toFixed(1)}
             </b>
-            <span className="risk-cal">연평균 4.0건/만기 기준 보정</span>
+            <span className="risk-cal">제주공항 실제 보고 비율(0.013%)에 맞춤</span>
           </div>
         </div>
 
@@ -185,7 +185,7 @@ export function RightPanel(props: Props) {
           ))}
         </div>
         <p className="footnote">
-          절대값은 가정에 좌우됩니다. <b>시나리오 간 차이</b>와 <b>계절·시간대별 패턴</b>을 읽는 용도로만 사용하세요.
+          정확한 사고 건수 예측이라기보다 <b>시나리오별 차이</b>와 <b>계절·시간대별 경향</b>을 비교하는 데 써 주세요.
         </p>
 
         <Accordion title="운항 구간별 기여" meta="접근·출발 4개 구간">
@@ -207,27 +207,32 @@ export function RightPanel(props: Props) {
               <b>{BIRD_SPATIAL.recordsUsed.toLocaleString()}건</b>
             </div>
             <div className="op-row">
-              <span>공간 분포 방법</span>
-              <b>0.25km 격자 · σ{BIRD_SPATIAL.sigmaKm}km</b>
+              <span>위치별 분포는 어떻게 계산했나</span>
+              <b>0.25km 칸 · 1km 범위로 부드럽게</b>
             </div>
             <div className="op-row">
-              <span>시간 분할 검증 (2023–2026)</span>
-              <b>12.3–21.5× 평균</b>
+              <span>과거로 맞춰 본 미래 기록(2023–2026)</span>
+              <b>평균의 12.3–21.5배</b>
             </div>
             <div className="op-row">
-              <span>기존 모식 핫스폿이 덮은 기록</span>
+              <span>예전 가정 위치가 담았던 기록</span>
               <b>29.9–44.1%</b>
             </div>
             <div className="op-row">
-              <span>관측 분포 반영 후 위험 비중 (10월 07시)</span>
+              <span>10월 07시 위험 비중 (관측 반영)</span>
               <b>갈매기 50 · 텃새 27 · 철새 22%</b>
+            </div>
+            <div className="op-row">
+              <span>전체 숫자 맞춤 기준</span>
+              <b>제주공항 0.013% ≈ 1.3건/만기</b>
             </div>
           </div>
           <p className="footnote">
-            GBIF class Aves 좌표 기록 {BIRD_SPATIAL.recordsRaw.toLocaleString()}건 중 좌표 불확실도 5km 초과·종군 미분류를 뺀{' '}
-            {BIRD_SPATIAL.recordsUsed.toLocaleString()}건(2010–2026, 24×24km)을 가우시안 커널(σ=1km)로 합산해 육지 평균=1로 정규화했습니다.
-            과거 2010–2022년으로 만든 분포에서 2023–2026년 기록 위치의 밀도가 격자 평균보다 12.3–21.5배 높았고, 기존 모식 핫스폿(2σ)은 실제 기록의 29.9–44.1%만 포함했습니다.
-            다만 기록 수는 개체수가 아니고 eBird·iNaturalist 등 탐조 노력이 많은 해안·마을에 치우치며, 비행 고도·개체수·충돌 단면적·일중 활동·K값은 여전히 가정입니다.
+            GBIF에 올라온 새 관측 기록 {BIRD_SPATIAL.recordsRaw.toLocaleString()}건 중 위치 오차가 5km를 넘거나 분류가 어려운 기록을 뺀{' '}
+            {BIRD_SPATIAL.recordsUsed.toLocaleString()}건(2010–2026년, 24×24km)을 썼습니다. 기록 1건을 0.25km 칸에 놓고 주변 1km까지 부드럽게 퍼지게 합산한 뒤,
+            “평균적인 칸 = 1”이 되도록 맞춰 위치별 위험 정도를 계산했습니다. 2010–2022년 기록으로 만든 지도를 2023–2026년 기록으로 시험했을 때, 실제 기록이 있는 칸의 값이 평균 칸보다 12.3–21.5배 높았습니다.
+            반면 예전에 가정으로 잡았던 위치들은 실제 기록의 29.9–44.1%만 담고 있었습니다. 다만 관측 기록 수는 새의 마릿수가 아니고, 사람들이 많이 찾는 해안·마을에 치우칩니다.
+            비행 고도·마릿수·몸집에 따른 충돌 범위·시간대별 활동은 여전히 가정입니다. 전체 숫자는 제주공항에 보고된 조류충돌 비율 0.013%(이착륙 1만 번당 약 1.3건)에 맞췄는데, 보고되지 않은 사고가 있을 수 있고 기존 공항의 퇴치 활동 환경에서 나온 값입니다.
           </p>
         </Accordion>
 
@@ -293,10 +298,10 @@ export function RightPanel(props: Props) {
                   type="button"
                   className={`hl-chip hl-${s.basis}`}
                   onClick={() => onSelectInfo(s.infoId)}
-                  title={s.basis === 'place' ? '실제 지명 위치 기반 · 범위는 모식' : '모식 핫스폿'}
+                  title={s.basis === 'place' ? 'OSM 등 공개 좌표 기반 위치' : 'GBIF 관측 기록의 커널 밀도 봉우리(반경 2.5km 기록 수)'}
                 >
                   {s.name}
-                  <i>{s.basis === 'place' ? '위치 실측' : '모식'}</i>
+                  <i>{s.basis === 'place' ? '위치 OSM' : `관측 ${(s.records ?? 0).toLocaleString()}건`}</i>
                 </button>
               ))}
             </div>
@@ -345,8 +350,8 @@ export function RightPanel(props: Props) {
           </p>
           <p className="mig-note">
             <b>계절 도래 지수는 GBIF 실제 관측 기록</b>(성산읍 일대 {GBIF_OBS.bbox}, {GBIF_OBS.totalRecords.toLocaleString()}건 · {GBIF_OBS.retrieved} 조회, eBird 중심)의
-            월별 분포를 종군별로 정규화한 값입니다. <b>공간 분포도 GBIF 좌표 기록을 커널 밀도로 평활해 반영</b>했지만, 기록 수는 개체수가 아니라 탐조 노력의 영향을 받습니다.{' '}
-            <b>개체수·고도분포·충돌 단면적·일중 활동·보정 K값은 합성 가정</b>이며, 이동 방향(봄 남→북 / 가을 북→남)은 EAAF의 일반적 방향을 참고했습니다.
+            월별 분포를 종류별로 맞춘 값입니다. <b>위치별 분포도 GBIF 관측 기록이 많이 모인 곳일수록 위험하게 계산</b>했지만, 관측 기록 수는 새의 마릿수가 아니고 사람들이 찾는 곳에 치우칩니다.{' '}
+            <b>마릿수·비행 고도·충돌 범위·시간대별 활동은 가정</b>이며, 이동 방향(봄 남→북 / 가을 북→남)은 철새 이동 경로를 참고했습니다.
           </p>
         </div>
         <MonthChart chart={chart} monthIdx={monthIdx} presetKey={presetKey} onMonth={onMonth} onSelectInfo={onSelectInfo} />
