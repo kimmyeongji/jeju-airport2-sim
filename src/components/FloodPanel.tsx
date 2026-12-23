@@ -29,11 +29,11 @@ interface Props {
 }
 
 const FLOOD_LEGEND: { key: string; swatch: string; title: string; desc: string }[] = [
-  { key: 'water', swatch: 'ml-water', title: '파란 원판', desc: '침수 수면 — 그릇(bathtub) 모델로 계산한 수위까지 저지대에 고인 물입니다.' },
-  { key: 'ripple', swatch: 'ml-ripple', title: '퍼지는 물결 고리', desc: '물이 차오르며 수면에 퍼지는 물결입니다. 연출용 효과이며 데이터가 아닙니다.' },
-  { key: 'buried', swatch: 'ml-buried', title: '붉은 고리', desc: '부지 안 숨골 — 공항 건설 시 매몰된다고 가정한 지점이며 맥박칩니다.' },
-  { key: 'keep', swatch: 'ml-keep', title: '파란 고리', desc: '부지 밖 숨골(또는 유지 시나리오의 숨골) — 빗물이 지하로 배수되는 지점입니다.' },
-  { key: 'stream', swatch: 'ml-stream', title: '온평천(모식)', desc: '부지 안을 지나 바다로 흐르는 하천. 매몰 시나리오에서는 흐린 회색으로 바뀝니다.' },
+  { key: 'water', swatch: 'ml-water', title: '파란 원판', desc: '침수 지역 — 단순 계산으로 구한 높이까지 낮은 땅에 고인 물입니다.' },
+  { key: 'ripple', swatch: 'ml-ripple', title: '퍼지는 물결 고리', desc: '물이 차오를 때 수면에 퍼지는 물결입니다. 보기 위한 효과이며 측정값이 아닙니다.' },
+  { key: 'buried', swatch: 'ml-buried', title: '붉은 고리', desc: '공항 부지 안 숨골 — 공항을 지으면 흙에 덮인다고 가정한 곳이며 깜빡입니다.' },
+  { key: 'keep', swatch: 'ml-keep', title: '파란 고리', desc: '부지 밖 숨골(또는 숨골을 유지할 때) — 빗물이 땅속으로 빠지는 구멍입니다.' },
+  { key: 'stream', swatch: 'ml-stream', title: '온평천(가정 위치)', desc: '부지를 지나 바다로 흐르는 하천(위치는 가정). 공항을 지으면 흐린 회색으로 바뀝니다.' },
 ];
 
 /** 숨골·침수 분석 패널 — 버드스트라이크 패널(RightPanel)과 완전히 분리된 전용 화면 */
@@ -102,7 +102,7 @@ export function FloodPanel({
             </div>
             <div>
               <b>{formatVolume(result.runoffM3)}</b>
-              <small>지표 유출량</small>
+              <small>땅 위로 흐른 빗물</small>
             </div>
           </div>
         </div>
@@ -158,7 +158,7 @@ export function FloodPanel({
           ▶ 침수 과정 다시 보기
         </button>
         <p className="footnote">
-          수위·면적은 <b>그릇(bathtub) 모식</b> 계산값이며 실제 수문 예측이 아닙니다. 애니메이션·물결·빗줄기는 <b>시각 효과</b>입니다.
+          수위·면적은 <b>울퉁불퉁한 땅에 물을 부어 낮은 곳부터 채우는 단순 계산(그릇 모델)</b> 결과이며 실제 침수 예측이 아닙니다. 애니메이션·물결·빗줄기는 <b>보기 위한 효과</b>입니다.
           {!buried && ' 숨골·온평천이 빗물을 지하·바다로 빼낸다고 가정해 지표 침수가 없는 상태입니다.'}
         </p>
 
@@ -187,24 +187,24 @@ export function FloodPanel({
       </section>
 
       <section className="panel-section">
-        <Accordion title="모델 가정" meta="임의값 · 실제 조사 아님">
+        <Accordion title="계산에 쓴 가정" meta="임의값 · 실제 조사 아님">
           <ul className="flood-assume">
             <li>
               <span>매몰되는 숨골</span>
               <b>
                 {buried ? result.buriedCount : 0} / {result.buriedCount + result.activeCount}곳
               </b>
-              <em>대표 모식 지점 기준</em>
+              <em>대표 위치로 잡은 곳 기준</em>
             </li>
             <li>
-              <span>부지 유출계수</span>
+              <span>부지에서 흘러나가는 비율(유출계수)</span>
               <b>{buried ? FLOOD_ASSUMPTIONS.footprintRunoff : '—'}</b>
               <em>포장·정지된 부지에서 표면으로 흐르는 비율</em>
             </li>
             <li>
               <span>서쪽 고지 유효 유출 면적</span>
               <b>{buried ? `${FLOOD_ASSUMPTIONS.upstreamEffectiveKm2}㎢` : '—'}</b>
-              <em>부지 쪽 저지대로 모인다고 본 면적</em>
+              <em>서쪽 높은 땅에서 부지 쪽 낮은 땅으로 흘러온다고 본 면적</em>
             </li>
             <li>
               <span>구역 배분</span>
@@ -216,7 +216,7 @@ export function FloodPanel({
       </section>
 
       <section className="panel-section">
-        <Accordion title="왜 이런 우려가 있나" meta="보도 사실">
+        <Accordion title="왜 물이 고일까" meta="보도로 확인된 사실">
           <p className="flood-fact">
             예정지 일대 숨골은 전략환경영향평가 초안 <b>{SUMGGOL_FACTS.eiaCount}곳</b>에서 시작해, 2019년 주민·환경단체 조사에서{' '}
             <b>{SUMGGOL_FACTS.survey2019}곳</b>, 2023년 KBS 보도에서는 <b>{SUMGGOL_FACTS.reported2023}여 곳</b>으로 늘었습니다. 숨골은

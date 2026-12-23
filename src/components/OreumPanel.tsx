@@ -54,7 +54,7 @@ export function OreumPanel({
         <div className="kpi-top">
           <span className="kpi-tab kpi-tab-oreum">오름 절취</span>
           <span className="kpi-scenario">{scenarioName}</span>
-          <span className="section-tag kpi-time">기준 해발 54m · OLS 99m</span>
+          <span className="section-tag kpi-time">공항 높이 54m · 높이 제한 99m</span>
         </div>
 
         <div className="oreum-hero">
@@ -63,7 +63,7 @@ export function OreumPanel({
               {formatVolume(scenario.oreumCutM3)}
               <small>㎥</small>
             </div>
-            <div className="risk-unit">오름 정상부 절취량</div>
+            <div className="risk-unit">오름에서 깎아내는 흙의 양</div>
           </div>
           <div className="oreum-hero-side">
             <span>
@@ -87,21 +87,21 @@ export function OreumPanel({
             </b>
           </div>
           <div>
-            <span>잔존 OLS 저촉</span>
+            <span>높이 제한 초과</span>
             <b className={scenario.obstacleCount ? 'amber' : 'green'}>
               {scenario.obstacleCount}
               <small>곳</small>
             </b>
           </div>
           <div>
-            <span>OLS 초과 면적</span>
+            <span>높이 제한 초과 면적</span>
             <b>
               {scenario.violationAreaKm2.toFixed(2)}
               <small>㎢</small>
             </b>
           </div>
           <div>
-            <span>기타 지형 초과</span>
+            <span>다른 산지 초과</span>
             <b>
               {scenario.otherViolationAreaKm2.toFixed(2)}
               <small>㎢</small>
@@ -109,8 +109,8 @@ export function OreumPanel({
           </div>
         </div>
         <p className="footnote">
-          KDI 방식은 검토 10곳 중 단순화 OLS를 넘는 9곳을 절취하며, <b>은월봉</b>은 허용고도보다 낮아 영향 없음으로 계산됩니다. 절취량·깊이는
-          SRTM DEM과 단순화 OLS(수평표면 99m·반경 4km, 원추·접근표면) 기준의 <b>모델 계산값</b>이며 실제 토목 설계와 다릅니다.
+          KDI 방식은 검토한 오름 10곳 중 단순화한 높이 제한(OLS)을 넘는 9곳을 깎고, <b>은월봉</b>은 그보다 낮아 영향이 없는 것으로 계산됩니다. 깎는 양과 깊이는
+          실측 지형(SRTM)과 단순화한 높이 제한(수평 99m·반경 4km 등)을 기준으로 한 <b>모델 계산값</b>이며 실제 공사 설계와 다릅니다.
         </p>
       </section>
 
@@ -120,7 +120,7 @@ export function OreumPanel({
           <span className="section-tag">현재 {cutCount}곳 절취</span>
         </div>
         <p className="chart-explain">
-          오름을 누르면 상세 카드가 열리고, 스위치로 절취 여부를 바꿀 수 있습니다. 절취·저촉이 없는 오름(은월봉)은 지도 라벨을 표시하지 않습니다.
+          오름을 누르면 상세 카드가 열리고, 스위치로 절취 여부를 바꿀 수 있습니다. 깎을 필요가 없는 오름(은월봉)은 지도에 이름표를 띄우지 않습니다.
         </p>
         <div className="oreum-list">
           {OREUMS.map((o, i) => {
@@ -152,7 +152,7 @@ export function OreumPanel({
                 <div className="oreum-main">
                   <span className="oreum-name">{o.name}</span>
                   <span className="oreum-meta">
-                    해발 {Math.round(st.modelPeakM)}m · 보도 절취 {o.reportedCut}m · 체적 {formatVolume(st.cutVolumeM3)}
+                    높이 {Math.round(st.modelPeakM)}m · 보도 깎기 {o.reportedCut}m · 흙 {formatVolume(st.cutVolumeM3)}
                   </span>
                 </div>
                 <span className={`oreum-badge ${badge.cls}`}>{badge.text}</span>
@@ -165,7 +165,7 @@ export function OreumPanel({
           })}
         </div>
         <p className="footnote oreum-map-note">
-          지도 표시: <b>빨강</b> = 절취 깊이 · <b>파랑</b> = 성토 · <b>호박</b> = OLS 초과 잔존 · <b>보라(고스트)</b> = 절취 전 지형.
+          지도 표시: <b>빨강</b> = 깎는 깊이 · <b>파랑</b> = 메우는 흙 · <b>호박</b> = 높이 제한보다 높게 남은 곳 · <b>보라(고스트)</b> = 공사 전 지형.
         </p>
       </section>
     </aside>

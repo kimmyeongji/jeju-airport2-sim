@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ViewPreset } from '../scene/SimulationScene';
 
 export type AppMode = 'island' | 'detail';
@@ -48,9 +49,9 @@ const ISLAND_BUTTONS: { id: string; label: string }[] = [
 ];
 
 const SUBTITLE: Record<Topic, string> = {
-  oreum: '오름 절취 — 절취 깊이·체적·잔존 OLS 저촉 (단순화 OLS·DEM 기반)',
+  oreum: '오름 절취 — 깎는 깊이·흙의 양·높이 한계를 넘는 곳 (실측 지형 + 단순화한 높이 한계)',
   birds: '버드스트라이크 — 조류 위험 히트맵 · 서식지 경보 · 비행경로 (공간·계절은 GBIF 관측 기반, 개체수·고도는 가정)',
-  flood: '숨골 · 침수 — 숨골 매몰 시 저지대 침수 모식 (숨골 위치·수위는 가정)',
+  flood: '숨골 · 침수 — 숨골이 막히면 낮은 땅에 물이 고이는 모습 (숨골 위치·물 높이는 가정)',
 };
 
 interface Props {
@@ -88,6 +89,7 @@ export function TopBar({
   islandFocus,
   onIslandFocus,
 }: Props) {
+  const [aboutOpen, setAboutOpen] = useState(false);
   const detailViews = detailViewsFor(topic);
   const multi = topics.length > 1;
   const detailTopicClass = multi ? 'topic-multi' : `topic-${topic}`;
@@ -100,19 +102,19 @@ export function TopBar({
       : multi
         ? '복합 분석 · 가정 기반'
         : topic === 'birds'
-          ? '버드스트라이크 모델 · 관측+가정'
+          ? '새 충돌 위험 · 관측+가정'
           : topic === 'oreum'
-            ? '오름 절취 계산 · 모식 OLS'
-            : '숨골·침수 모식 모델 · 가정 기반';
+            ? '오름 절취 계산 · 높이 한계는 단순화'
+            : '숨골·침수 · 가정 기반 계산';
   return (
     <header className={`topbar mode-${mode} ${mode === 'detail' ? detailTopicClass : ''}`}>
       <div className="brand">
         <div className="brand-mark" aria-hidden>
-          {/* 홈페이지(nojeju2ndairport.com/assets/logo.svg) 로고 — 흰 배경 제거, 어두운 헤더에서 보이도록 기체를 밝은 색으로 반전 */}
+          {/* 홈페이지(nojeju2ndairport.com/assets/logo.svg) 로고 — 흰 배경 사각형만 제거하고 원본 색(검은 비행기·빨간 원·흰 글자) 유지 */}
           <svg viewBox="0 0 220 220" width="44" height="44">
             <circle cx="138" cy="122" r="74" fill="#ef1d27" />
-            <circle cx="138" cy="122" r="28" fill="none" stroke="#cbd5e1" strokeWidth="16" opacity="0.55" />
-            <g fill="#f5f7fb" transform="rotate(-52 108 110)">
+            <circle cx="138" cy="122" r="28" fill="none" stroke="#7f7f7f" strokeWidth="16" opacity="0.7" />
+            <g fill="#000000" transform="rotate(-52 108 110)">
               <path d="M18 88c6-5 16-5 22 0l58 46 70-11c7-1 13 0 18 4l10 9-92 25-18 35-17-4 8-35-50-38c-6-5-9-14-7-22z" />
               <path d="M81 87 121 11c3-5 8-8 14-7l10 1-22 88z" />
               <path d="m73 98-44-34c-3-2-4-6-3-9l4-13 57 37z" />
@@ -179,7 +181,40 @@ export function TopBar({
         >
           해설 · 근거
         </button>
+        <button
+          className={`chip chip-about ${aboutOpen ? 'active' : ''}`}
+          onClick={() => setAboutOpen((v) => !v)}
+          aria-expanded={aboutOpen}
+          aria-controls="about-pop"
+          title="이 웹사이트 소개 · 연락처 · GitHub"
+        >
+          소개
+        </button>
       </nav>
+
+      {aboutOpen && (
+        <div className="about-pop" id="about-pop" role="dialog" aria-label="웹사이트 소개">
+          <div className="about-pop-head">
+            <b>사이트 소개</b>
+            <button type="button" className="about-close" onClick={() => setAboutOpen(false)} aria-label="소개 닫기">
+              ✕
+            </button>
+          </div>
+          <p>이 웹사이트는 제주 제2공항 건설이 제주의 자연환경에 미칠 영향을 시민들에게 보여주기 위해 만들어졌습니다.</p>
+          <ul className="about-links">
+            <li>
+              <span>Contact</span>
+              <a href="mailto:myeongji0888@gmail.com">myeongji0888@gmail.com</a>
+            </li>
+            <li>
+              <span>github</span>
+              <a href="https://github.com/kimmyeongji/jeju-airport2-sim" target="_blank" rel="noreferrer">
+                https://github.com/kimmyeongji/jeju-airport2-sim
+              </a>
+            </li>
+          </ul>
+        </div>
+      )}
 
       <div className="mobile-toggles">
         {mode === 'island' ? (

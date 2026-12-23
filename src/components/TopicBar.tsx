@@ -10,18 +10,18 @@ const TOPIC_ORDER: Topic[] = ['oreum', 'birds', 'flood'];
 
 const TOPIC_META: Record<Topic, { sub: string; hint: string; key: string }> = {
   oreum: {
-    sub: '절취 깊이 · 체적 · OLS',
-    hint: '오름 절취: 절취 깊이·체적·잔존 OLS 저촉·절취 전 지형 고스트 (단축키 O)',
+    sub: '깎는 깊이 · 흙의 양 · 높이 한계',
+    hint: '오름 절취: 깎는 깊이·흙의 양·높이 한계를 넘는 곳·공사 전 지형 (단축키 O)',
     key: 'O',
   },
   birds: {
-    sub: '조류 위험 · 서식지 경보',
-    hint: '버드스트라이크: 조류 위험 히트맵·서식지 경보·비행경로 (단축키 B)',
+    sub: '새 충돌 위험 · 서식지 표시',
+    hint: '버드스트라이크: 충돌 위험 지도·서식지 표시·비행 경로 (단축키 B)',
     key: 'B',
   },
   flood: {
-    sub: '빗물 배수 · 저지대 침수',
-    hint: '숨골·침수: 숨골이 사라졌을 때 저지대 침수 모식 (단축키 F)',
+    sub: '빗물 길이 막히면 고이는 곳',
+    hint: '숨골·침수: 숨골이 막히면 낮은 땅에 물이 고이는 모습 (단축키 F)',
     key: 'F',
   },
 };
@@ -139,7 +139,7 @@ export function MapHint({ topics, topic, monthIdx }: { topics: Topic[]; topic: T
                 {mig.dirZ === -1 ? '↑ 봄 북상(남→북)' : '↓ 가을 남하(북→남)'} ·{' '}
               </b>
             )}
-            <b>원형 파형</b> = 관측 밀집 지대 <b>영향권</b> · <b>붉은 새</b> = 항공기 접촉 가능
+            <b>원형 파형</b> = 관측이 많은 곳 주변 범위 · <b>붉은 새</b> = 항공기와 부딪힐 수 있는 새
           </span>
         </>
       )}
@@ -148,7 +148,7 @@ export function MapHint({ topics, topic, monthIdx }: { topics: Topic[]; topic: T
           {hasBirds && <span className="mh-sep" aria-hidden />}
           <span className="mh-ripple" aria-hidden />
           <span>
-            <b>파란 원판</b> = 침수 수면 · <b>물결 고리</b> = 수면 물결(연출)
+            <b>파란 원판</b> = 물에 잠긴 곳 · <b>물결 고리</b> = 수면 물결(효과)
           </span>
         </>
       )}
@@ -156,7 +156,7 @@ export function MapHint({ topics, topic, monthIdx }: { topics: Topic[]; topic: T
         <>
           <span className="mh-cut" aria-hidden />
           <span>
-            <b>빨강</b> = 절취 깊이 · <b>파랑</b> = 성토 · <b>호박</b> = OLS 초과 잔존 · <b>보라</b> = 절취 전 지형
+            <b>빨강</b> = 깎는 깊이 · <b>파랑</b> = 메우는 흙 · <b>호박</b> = 높이 제한보다 높게 남음 · <b>보라</b> = 공사 전 지형
           </span>
         </>
       )}
@@ -164,7 +164,7 @@ export function MapHint({ topics, topic, monthIdx }: { topics: Topic[]; topic: T
         <>
           <span className="mh-sep" aria-hidden />
           <span>
-            <b>빨강·파랑</b> = 절취·성토 · <b>호박</b> = OLS 초과 잔존
+            <b>빨강·파랑</b> = 깎기·메우기 · <b>호박</b> = 높이 제한보다 높게 남음
           </span>
         </>
       )}
