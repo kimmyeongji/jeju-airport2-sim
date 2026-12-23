@@ -44,6 +44,8 @@ const HAZARD_CORE_GEO = Object.assign(new THREE.TorusGeometry(0.1, 0.032, 8, 20)
 const SUMGOL_RING_GEO = Object.assign(new THREE.TorusGeometry(0.05, 0.013, 6, 22), SHARED);
 const SUMGOL_CORE_GEO = Object.assign(new THREE.CylinderGeometry(0.02, 0.028, 0.05, 10, 1, true), SHARED);
 const FLOOD_RING_GEO = Object.assign(new THREE.RingGeometry(0.93, 1.0, 48), SHARED);
+/** 접촉 가능 새 주위에 퍼지는 빨간 경고 원 (v0.19) */
+const BIRD_ALERT_RING_GEO = Object.assign(new THREE.RingGeometry(0.62, 1.0, 36), SHARED);
 const waterGeoCache = new Map<number, THREE.CircleGeometry>();
 function getWaterGeo(radiusKm: number): THREE.CircleGeometry {
   const key = Math.round(radiusKm * 1000);
@@ -208,6 +210,8 @@ const BIRD_CONTACT_ALT_M = 60;
 
 interface BirdMeshGroup {
   mesh: THREE.InstancedMesh;
+  /** 접촉 가능 새(붉은 새)만 감싸 퍼지는 반투명 빨간 원 */
+  ringMesh: THREE.InstancedMesh;
   agents: Agent[];
   phases: Float32Array;
 }
@@ -303,6 +307,7 @@ export class SimulationScene {
   private birdUniforms: { value: number } | null = null;
   private agents: Agent[] = [];
   private tmpObj = new THREE.Object3D();
+  private tmpRingObj = new THREE.Object3D();
   private tmpVec = new THREE.Vector3();
   private tmpVec2 = new THREE.Vector3();
   private viewW = 1;
@@ -929,7 +934,25 @@ export class SimulationScene {
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.scene.add(mesh);
-      this.birdGroups[sp.id] = { mesh, agents: [], phases };
+      // 붉은 새 주변 경고 원: 반투명·가산 혼합, 프레임마다 반지름과 밝기를 바꿔 퍼져 나가게 한다
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        depthTest: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const ringMesh = new THREE.InstancedMesh(BIRD_ALERT_RING_GEO, ringMat, BIRD_MAX * 2);
+      ringMesh.count = 0;
+      ringMesh.frustumCulled = false;
+      ringMesh.renderOrder = 6;
+      ringMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      ringMesh.setColorAt(0, new THREE.Color('#ff2d3f'));
+      ringMesh.count = 0;
+      this.scene.add(ringMesh);
+      this.birdGroups[sp.id] = { mesh, ringMesh, agents: [], phases };
     }
   }
 
@@ -2017,10 +2040,18 @@ export class SimulationScene {
         const danger = new THREE.Color('#ff2d3f');
         const warn = new THREE.Color('#ff8a1f');
         const white = new THREE.Color('#ffffff');
+        const ringColor = new THREE.Color();
+        const ringDummy = this.tmpRingObj;
+        // 멀리서 보는 시점일수록 경고 원을 조금 키워 화면에서 충분히 보이게 한다
+        const ringDistBoost = clamp(viewDist / 8, 1.2, 4);
         for (const sp of BIRD_SPECIES) {
           const grp = this.birdGroups[sp.id];
-          if (!grp.agents.length) continue;
+          if (!grp.agents.length) {
+            grp.ringMesh.count = 0;
+            continue;
+          }
           const baseColor = new THREE.Color(sp.color).lerp(white, 0.1);
+          let ringCount = 0;
           for (let i = 0; i < grp.agents.length; i++) {
             const ag = grp.agents[i];
             const ang = ag.phase + this.time * ag.speed;
@@ -2045,10 +2076,33 @@ export class SimulationScene {
               }
             }
             grp.mesh.setColorAt(i, near ? danger.clone().lerp(warn, (i % 5) / 10) : baseColor);
+            if (near) {
+              // 붉은 새를 중심으로 수평으로 퍼지는 도넛형 원 2겹 — 바깥으로 갈수록 커지고 옅어진다
+              for (let k = 0; k < 2; k++) {
+                const ph = (this.time * 1.35 + ag.phase2 * 0.37 + k * 0.5) % 1;
+                const rad = (0.12 + 0.46 * ph) * ringDistBoost * (0.8 + 0.3 * ag.scale);
+                ringDummy.position.set(x, Math.max(0.025, y + 0.004 + k * 0.003), z);
+                ringDummy.rotation.set(-Math.PI / 2, 0, 0);
+                ringDummy.scale.set(rad, rad, 1);
+                ringDummy.updateMatrix();
+                grp.ringMesh.setMatrixAt(ringCount, ringDummy.matrix);
+                const fade = Math.pow(1 - ph, 1.3);
+                ringColor.copy(danger).multiplyScalar(0.4 + 1.25 * fade);
+                grp.ringMesh.setColorAt(ringCount, ringColor);
+                ringCount++;
+              }
+            }
           }
           grp.mesh.instanceMatrix.needsUpdate = true;
           if (grp.mesh.instanceColor) grp.mesh.instanceColor.needsUpdate = true;
+          grp.ringMesh.count = ringCount;
+          grp.ringMesh.instanceMatrix.needsUpdate = true;
+          if (grp.ringMesh.instanceColor) grp.ringMesh.instanceColor.needsUpdate = true;
         }
+      }
+      for (const sp of BIRD_SPECIES) {
+        const grp = this.birdGroups[sp.id];
+        grp.ringMesh.visible = grp.mesh.visible && grp.ringMesh.count > 0;
       }
 
       // 장애물 마커 펄스

@@ -99,7 +99,7 @@ export function TopBar({
       : multi
         ? `제2공항이 제주 환경에 미칠 영향 — ${topics.map((t) => TOPIC_SHORT[t]).join(' + ')} 함께 보기`
         : SUBTITLE[topic];
-  const badge = mode === 'island' ? '제주 전도 · 실측 지형 모형 v0.18' : multi ? '환경 변화·위험 시뮬레이션' : '환경 변화·위험 시뮬레이션';
+  const badge = mode === 'island' ? '제주 전도 · 실측 지형 모형 v0.19' : multi ? '환경 변화·위험 시뮬레이션' : '환경 변화·위험 시뮬레이션';
   return (
     <header className={`topbar mode-${mode} ${mode === 'detail' ? detailTopicClass : ''}`}>
       <div className="brand">

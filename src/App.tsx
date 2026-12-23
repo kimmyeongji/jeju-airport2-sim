@@ -225,7 +225,7 @@ export default function App() {
   }, [engine, scenario, fields, cutIds, presetKey, isNoDaesusan, monthIdx, hour, hiddenDrainMode, rainfallMm]);
 
   if (import.meta.env.DEV) {
-    (window as unknown as { __sim?: unknown }).__sim = { engine, scenario, risk, fields, chart, presetKey, sumgolResult, mode, topic, topics, infoCard, compareColumns };
+    (window as unknown as { __sim?: unknown }).__sim = { engine, scenario, risk, fields, chart, presetKey, sumgolResult, mode, topic, topics, infoCard, compareColumns, get scene() { return sceneRef.current; } };
   }
 
   // ── 상세 씬: 상세 모드일 때만 생성 ────────────────────────────
