@@ -163,7 +163,7 @@ export function RightPanel(props: Props) {
           const base = presetKey === 'none' ? chart[monthIdx].ols : chart[monthIdx].none;
           const delta = chart[monthIdx].current - base;
           const pct = base > 0.05 ? (delta / base) * 100 : 0;
-          const baseLabel = presetKey === 'none' ? 'KDI 방식 대비' : '최소 절취 대비';
+          const baseLabel = presetKey === 'none' ? 'KDI 방식 대비' : '최소 깎기 대비';
           return (
             <div className="delta-line">
               <span>{baseLabel}</span>
@@ -198,10 +198,10 @@ export function RightPanel(props: Props) {
               </div>
             ))}
           </div>
-          <p className="footnote">구간별 값도 같은 가정 위에서 계산된 상대 비교용 수치입니다. 공간 분포는 GBIF 좌표 기록 기반이지만 고도분포·개체수·충돌 단면적·보정 K값은 가정입니다.</p>
+          <p className="footnote">구간별 값도 같은 가정 위에서 계산된 상대 비교용 수치입니다. 위치별 분포는 관측 기록 기반이지만 비행 높이·새 마릿수·충돌 범위·전체 숫자 맞춤값은 가정입니다.</p>
         </Accordion>
 
-        <Accordion title="관측 분포 · 검증" meta="GBIF 좌표 기록 기반">
+        <Accordion title="관측 분포 · 검증" meta="GBIF 관측 기록 기반">
           <div className="op-list obs-list">
             <div className="op-row">
               <span>사용 관측 기록 ({BIRD_SPATIAL.period})</span>
@@ -225,7 +225,7 @@ export function RightPanel(props: Props) {
             </div>
             <div className="op-row">
               <span>전체 숫자 맞춤 기준</span>
-              <b>제주공항 0.013% ≈ 1.3건/만기</b>
+              <b>제주공항 0.013% ≈ 1만 회당 1.3건</b>
             </div>
           </div>
           <p className="footnote">
@@ -289,7 +289,7 @@ export function RightPanel(props: Props) {
           </div>
           <div className="habitat-list">
             <div className="hl-head">
-              <b>서식지 · 핫스폿 {HABITAT_SITES.length}곳</b>
+              <b>서식지·관측 밀집 {HABITAT_SITES.length}곳</b>
               <span>누르면 상세 카드가 열립니다</span>
             </div>
             <div className="hl-chips">
@@ -299,10 +299,10 @@ export function RightPanel(props: Props) {
                   type="button"
                   className={`hl-chip hl-${s.basis}`}
                   onClick={() => onSelectInfo(s.infoId)}
-                  title={s.basis === 'place' ? 'OSM 등 공개 좌표 기반 위치' : 'GBIF 관측 기록의 커널 밀도 봉우리(반경 2.5km 기록 수)'}
+                  title={s.basis === 'place' ? '공개 지도(OpenStreetMap) 좌표 기반 위치' : 'GBIF 관측 기록이 많이 모인 곳(반경 2.5km 기록 수)'}
                 >
                   {s.name}
-                  <i>{s.basis === 'place' ? '위치 OSM' : `관측 ${(s.records ?? 0).toLocaleString()}건`}</i>
+                  <i>{s.basis === 'place' ? '지도 좌표' : `관측 ${(s.records ?? 0).toLocaleString()}건`}</i>
                 </button>
               ))}
             </div>
@@ -358,7 +358,7 @@ export function RightPanel(props: Props) {
         <MonthChart chart={chart} monthIdx={monthIdx} presetKey={presetKey} onMonth={onMonth} onSelectInfo={onSelectInfo} />
         <div className="chart-legend">
           <span>
-            <i style={{ background: '#7dd3fc' }} /> 최소 절취 (오름 유지)
+            <i style={{ background: '#7dd3fc' }} /> 최소 깎기 (오름 유지)
           </span>
           <span>
             <i style={{ background: '#fb7185' }} /> KDI 방식 (10곳 검토)
@@ -383,8 +383,8 @@ export function RightPanel(props: Props) {
           </b>
           <br />
           <span className="chart-read-sub">
-            봄·가을 이동 시기와 겨울철에 값이 커지고 여름에 작아지는 것은 GBIF 실제 관측 기록(성산읍 일대 {GBIF_OBS.totalRecords.toLocaleString()}건)의 월별 분포를 종군별 상대 지수로
-            정규화한 결과입니다(관측 노력 편향 포함).
+            봄·가을 이동 시기와 겨울철에 값이 커지고 여름에 작아지는 것은 GBIF 실제 관측 기록(성산읍 일대 {GBIF_OBS.totalRecords.toLocaleString()}건)의 월별 기록 수를
+            종류별로 비교하기 쉽게 맞춘 결과입니다(사람들이 많이 찾는 곳·계절에 기록이 더 많이 쌓이는 점은 반영되지 않은 한계가 있음).
           </span>
         </p>
       </section>
@@ -393,16 +393,15 @@ export function RightPanel(props: Props) {
       {showOreumSection && (
       <section className="panel-section">
         <div className="section-head">
-          <h2>절취 대상 오름</h2>
+          <h2>깎는 오름</h2>
           <span className="section-tag">
-            검토 10곳 · 현재 절취 {cutCount}곳
+            검토 10곳 · 현재 {cutCount}곳 깎음
           </span>
         </div>
         <p className="chart-explain">
-          오름을 누르면 상세 카드가 열립니다. KDI 방식은 OLS를 넘는 <b>9곳</b>만 절취하며, <b>은월봉</b>은 단순화 OLS 허용고도(원거리
-          약 200m)보다 낮아 영향 없음으로 계산됩니다. 영향 없는 오름은 지도 라벨에 표시하지 않고 이 목록에서만 확인할 수 있습니다.
+          오름을 누르면 상세 카드가 열립니다. KDI 방식은 높이 제한(OLS)을 넘는 <b>9곳</b>만 깎고, <b>은월봉</b>은 단순화한 높이 한계(먼 곳 기준 약 200m)보다 낮아 영향이 없는 것으로 계산됩니다. 영향 없는 오름은 지도 이름표 없이 이 목록에서만 보여 줍니다.
         </p>
-        <Accordion title="오름 10곳 목록 · 절취 토글" meta={`현재 ${cutCount}곳 절취`}>
+        <Accordion title="오름 10곳 목록 · 깎기 켜기/끄기" meta={`현재 ${cutCount}곳 깎음`}>
           <div className="oreum-list">
             {OREUMS.map((o, i) => {
               const st = scenario.stats[i];
@@ -410,7 +409,7 @@ export function RightPanel(props: Props) {
                 st.status === 'cut'
                   ? { text: `−${Math.round(st.cutDepthM)}m`, cls: 'cut' }
                   : st.status === 'obstacle'
-                    ? { text: `저촉 +${Math.round(st.remainingObstacleM)}m`, cls: 'obstacle' }
+                    ? { text: `초과 +${Math.round(st.remainingObstacleM)}m`, cls: 'obstacle' }
                     : { text: '영향 없음', cls: 'clear' };
               return (
                 <div
@@ -433,7 +432,7 @@ export function RightPanel(props: Props) {
                   <div className="oreum-main">
                     <span className="oreum-name">{o.name}</span>
                     <span className="oreum-meta">
-                      해발 {Math.round(st.modelPeakM)}m · 보도 절취 {o.reportedCut}m · {BASIS_LABEL[o.locationBasis]}
+                      높이 {Math.round(st.modelPeakM)}m · 보도 깎기 {o.reportedCut}m · {BASIS_LABEL[o.locationBasis]}
                     </span>
                   </div>
                   <span className={`oreum-badge ${badge.cls}`}>{badge.text}</span>
@@ -449,7 +448,7 @@ export function RightPanel(props: Props) {
             <div className="custom-note">
               <span>사용자 선택 시나리오입니다.</span>
               <button className="link-btn" onClick={() => onPreset('none')}>
-                최소 절취로
+                최소 깎기로
               </button>
               <button className="link-btn" onClick={() => onPreset('ols')}>
                 KDI 방식으로

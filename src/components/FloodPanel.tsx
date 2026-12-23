@@ -223,7 +223,7 @@ export function FloodPanel({
             “용암동굴 천장에 구멍이 생겨 빗물이 지하로 흘러드는 입구”입니다.
           </p>
           <p className="flood-fact">
-            KBS(2023)는 부지 안 <b>온평천 {SUMGGOL_FACTS.streamKm}km</b>와 <b>저류지 {SUMGGOL_FACTS.reservoirs}곳</b>이 사라질 수
+            KBS(2023)는 부지 안 <b>온평천 {SUMGGOL_FACTS.streamKm}km</b>와 <b>물 저장 공간(저류지) {SUMGGOL_FACTS.reservoirs}곳</b>이 사라질 수
             있다고 보도했고, 전문가 자문의견서는 빗물 흡수 면적이 줄어 침수 피해가 커질 것으로 진단했습니다. 수산리·난산리는
             자연재해위험지구입니다.
           </p>

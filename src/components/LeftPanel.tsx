@@ -38,7 +38,7 @@ interface Props {
 
 const LAYER_META: { key: keyof LayerState; label: string; hint: string; dot: string }[] = [
   { key: 'cutColors', label: '깎인 곳·남은 장애물 색', hint: '빨강=깎은 곳, 파랑=메운 곳, 호박=높이 제한보다 높게 남은 곳', dot: 'linear-gradient(135deg,#ff2f8e,#f59e0b)' },
-  { key: 'ghost', label: '공사 전 지형(반투명 고스트)', hint: '깎여 나가는 원래 산 모양을 반투명 보라색으로 표시', dot: 'rgba(176,108,255,0.7)' },
+  { key: 'ghost', label: '공사 전 지형(반투명)', hint: '깎여 나가는 원래 산 모양을 반투명 보라색으로 표시', dot: 'rgba(176,108,255,0.7)' },
   { key: 'ols', label: '높이 제한선 (OLS)', hint: '활주로 주변에서 지켜야 하는 높이 한계(99m·반경 4km 등)', dot: '#fbbf24' },
   { key: 'paths', label: '비행경로 · 항공기', hint: '착륙 접근(하늘색) / 이륙 출발(주황)', dot: '#38bdf8' },
   { key: 'heatmap', label: '위험 열점(히트맵)', hint: '비행 경로 주변에서 충돌 위험이 높게 계산된 곳', dot: 'linear-gradient(135deg,#22d3ee,#fde047,#ef4444)' },
@@ -113,8 +113,8 @@ export function LeftPanel({
       {hasOreum && (
       <section className="panel-section">
         <div className="section-head">
-          <h2>절취 시나리오</h2>
-          <span className="section-tag">오름 절취 범위</span>
+          <h2>오름 깎기 시나리오</h2>
+          <span className="section-tag">절취(깎기) 범위</span>
         </div>
         <div
           role="button"
@@ -130,7 +130,7 @@ export function LeftPanel({
         >
           <div className="scenario-title">
             <span className="radio" />
-            <strong>최소 절취</strong>
+            <strong>최소 깎기</strong>
             <span className="mini-tag">오름 유지</span>
             <button
               type="button"
@@ -145,10 +145,10 @@ export function LeftPanel({
               ⓘ
             </button>
           </div>
-          <p>공항 사업부지만 54m로 정지하고 오름은 그대로 둔다. OLS를 넘는 오름은 &lsquo;미절취 장애물&rsquo;로 남는다.</p>
+          <p>공항 부지만 높이 54m로 고르고 오름은 그대로 둔다. 높이 제한(OLS)을 넘는 오름은 깎지 않아 ‘남은 장애물’이 된다.</p>
           <div className="scenario-stats">
             <span>
-              총 절취 <b>{formatVolume(none.totalCutM3)}</b>
+              총 깎기 <b>{formatVolume(none.totalCutM3)}</b>
             </span>
             <span>
               잔존 장애물 <b className="amber">{none.obstacleCount}곳</b>
@@ -172,7 +172,7 @@ export function LeftPanel({
             <span className="radio" />
             <strong>KDI 방식</strong>
             <span className="mini-tag">
-              검토 10곳 중 {olsCut}곳 절취
+              10곳 중 {olsCut}곳 깎기
             </span>
             <button
               type="button"
@@ -198,10 +198,10 @@ export function LeftPanel({
           </p>
           <div className="scenario-stats">
             <span>
-              총 절취 <b>{formatVolume(ols.totalCutM3)}</b>
+              총 깎기 <b>{formatVolume(ols.totalCutM3)}</b>
             </span>
             <span>
-              오름 절취 <b className="rose">{formatVolume(ols.oreumCutM3)}</b>
+              오름에서 깎기 <b className="rose">{formatVolume(ols.oreumCutM3)}</b>
             </span>
           </div>
         </div>
@@ -241,7 +241,7 @@ export function LeftPanel({
             <b className="blue">{formatVolume(scenario.totalFillM3)}</b>
           </div>
           <div>
-            <span>절취 오름</span>
+            <span>깎는 오름</span>
             <b>
               {cutOreums}
               <small>/{totalOreums}곳</small>
@@ -261,8 +261,8 @@ export function LeftPanel({
           {scenario.obstacleCount
             ? ` · 장애물 최대 +${Math.round(scenario.maxRemainingObstacleM)}m, 영향 면적 ${scenario.violationAreaKm2.toFixed(2)}㎢`
             : scenario.otherViolationAreaKm2 > 0.05
-              ? ` · 기타 지형 OLS 초과 ${scenario.otherViolationAreaKm2.toFixed(2)}㎢`
-              : ' · OLS 침범 없음'}
+              ? ` · 다른 산지 높이 제한 초과 ${scenario.otherViolationAreaKm2.toFixed(2)}㎢`
+              : ' · 높이 제한 초과 없음'}
         </p>
       </section>
       )}
@@ -357,8 +357,8 @@ export function LeftPanel({
           ))}
         </ul>
         <p className="farm-note">
-          ※ ESA WorldCover 2021(10m) 경작지 분류를 모델 부지 경계(약 {CROPLAND_STATS.footprintAreaKm2.toFixed(2)}㎢) 안에서 계산하고 OSM 리 경계로 배분한 근사치입니다.
-          부지 경계는 실제 고시 도면이 아니며, OSM landuse에는 부지 내부 농지 매핑이 거의 없어(0㎢) 위성 토지피복을 사용했습니다. 실제 지적·작물·휴경과 다를 수 있습니다.
+          ※ 유럽우주국 위성사진(10m)으로 본 농지 분류를 모델 부지 경계(약 {CROPLAND_STATS.footprintAreaKm2.toFixed(2)}㎢) 안에서 계산하고, 공개 지도(OpenStreetMap)의 마을 경계로 나눈 근사치입니다.
+          부지 경계는 실제 고시 도면이 아니며, 공개 지도에는 부지 안 농지 정보가 거의 없어(0㎢) 위성사진 분류를 대신 썼습니다. 실제 땅 이용과 다를 수 있습니다.
         </p>
       </section>
       )}
@@ -410,7 +410,7 @@ export function LeftPanel({
       </details>
 
       <div className="panel-foot compact">
-        <p>실측 DEM(SRTM 30m) + OSM 좌표 기반 프로토타입. 활주로 기준점·OLS·비행경로·조류·숨골 침수는 추정·가정이며, 절대값보다 시나리오 간 상대 비교용입니다.</p>
+        <p>실측 지형과 공개 지도 좌표를 바탕으로 한 프로토타입입니다. 활주로 위치·높이 한계(OLS)·비행 경로·새 분포·물 높이는 추정 또는 가정이며, 정확한 예측보다 조건별 비교용입니다.</p>
       </div>
     </aside>
   );

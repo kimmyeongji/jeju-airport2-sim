@@ -83,7 +83,7 @@ export function ExplainDrawer({ open, topic, columns, onClose, onStartTour, onOp
             <section>
               <h3>시나리오별 조건과 차이</h3>
               <p className="explain-lead">
-                모든 시나리오는 같은 지형·DEM·조류 모델 위에서 계산됩니다. 차이는 <b>어느 오름을 얼마나 깎는가</b>이며, 숨골·침수는 매몰 가정과 강우량에 따라 달라집니다.
+                모든 시나리오는 같은 지형·새 모델 위에서 계산됩니다. 차이는 <b>어느 오름을 얼마나 깎는가</b>이며, 숨골·침수는 매몰 가정과 강우량에 따라 달라집니다.
               </p>
               <div className="compare-wrap">
                 <table className="compare-table">
@@ -114,7 +114,7 @@ export function ExplainDrawer({ open, topic, columns, onClose, onStartTour, onOp
                 </table>
               </div>
               <p className="explain-note">
-                ※ ‘검토 대상 10곳’은 KDI 용역에서 거론된 오름 목록이며, 단순화 OLS에서 실제 절취가 필요한 곳은 9곳(은월봉 제외)입니다. 현재 시각·강우량 기준 값은 하단 타임라인과 왼쪽 설정을 바꾸면 함께 달라집니다.
+                ※ ‘검토 대상 10곳’은 KDI 용역에서 거론된 오름 목록이며, 단순화한 높이 제한(OLS)을 넘어 실제로 깎아야 하는 곳은 9곳(은월봉 제외)입니다. 현재 시각·강우량 기준 값은 하단 타임라인과 왼쪽 설정을 바꾸면 함께 달라집니다.
               </p>
             </section>
           )}

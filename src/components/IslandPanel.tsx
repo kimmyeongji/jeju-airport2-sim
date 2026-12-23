@@ -44,7 +44,7 @@ export function IslandPanel({ selectedId, onSelect, onOpenMethod, onEnterDetail,
           <span className="section-tag">실측 SRTM 지형</span>
         </div>
         <p className="island-intro">
-          실제 고도(SRTM 30m·0.01° 격자)로 만든 제주도 모형 위에 <b>제주국제공항</b>과 <b>제2공항 예정지</b>, 그리고 성산일출봉·우도·하도종달
+          실제 높이 자료(위성 고도 SRTM 30m)로 만든 제주도 모형 위에 <b>제주국제공항</b>과 <b>제2공항 예정지</b>, 그리고 성산일출봉·우도·하도종달
           철새도래지·오조리 철새도래지·한라산을 실제 좌표에 표시했습니다. 장소를 클릭하면 화면이 그곳으로 이동합니다.
         </p>
         {GROUPS.map((g) => (
@@ -122,8 +122,8 @@ export function IslandPanel({ selectedId, onSelect, onOpenMethod, onEnterDetail,
 
       <section className="panel-foot">
         <p>
-          <b>모형 안내:</b> 전도 지형은 SRTM 30m를 0.01° 격자로 재샘플링한 것이며, 표고는 보기 쉽도록 ×2.2 과장했습니다. 한라산·성산일출봉·우도
-          봉우리는 공개 해발에 맞춰 보정했습니다. 해안선 밖 바다는 수면으로 덮었고, 위치 설명은 OSM 좌표 기준입니다.
+          <b>모형 안내:</b> 전도 지형은 위성 고도 자료(SRTM 30m)를 약 1km 간격으로 다시 계산한 것이고, 높이는 보기 쉽도록 실제의 2.2배로 키웠습니다. 한라산·성산일출봉·우도
+          봉우리는 공개된 높이에 맞춰 보정했습니다. 바다는 수면으로 덮었고, 위치 설명은 공개 지도(OpenStreetMap) 좌표 기준입니다.
         </p>
         <button className="link-btn" onClick={onOpenMethod}>
           방법론·가정·출처 →
