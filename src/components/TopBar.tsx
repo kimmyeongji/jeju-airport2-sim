@@ -98,7 +98,7 @@ export function TopBar({
     : SUBTITLE[topic];
   const badge =
     mode === 'island'
-      ? '실측 지형 모형 · v0.14'
+      ? '실측 지형 모형 · v0.15'
       : multi
         ? '복합 분석 · 가정 기반'
         : topic === 'birds'

@@ -5618,3 +5618,10 @@ details.fold[open] > summary {
   font-weight: 800;
   vertical-align: 6px;
 }
+
+/* v0.15: 모바일 첫 화면에서 지명 라벨이 서로 겹치지 않도록 부제를 줄인다 */
+@media (max-width: 640px) {
+  .label-landmark .lbl-sub {
+    display: none;
+  }
+}
