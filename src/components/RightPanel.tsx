@@ -187,7 +187,7 @@ export function RightPanel(props: Props) {
           ))}
         </div>
         <p className="risk-driver">
-          현재 가장 큰 요인은 <b>{risk.bySpecies[0].name}({Math.round(risk.bySpecies[0].share * 100)}%)</b>과{' '}
+          현재 가장 큰 요인은 <b>{risk.bySpecies[0].name}({Math.round(risk.bySpecies[0].share * 100)}%)</b>와{' '}
           <b>{risk.byOp[0].label}</b>입니다. 제주공항에 보고된 비율(1만 회당 약 1.3건)을 기준으로 맞췄는데, 보고되지 않은 충돌은 빠져 있어 실제 위험이
           이보다 낮다고 단정할 수 없습니다.
         </p>
