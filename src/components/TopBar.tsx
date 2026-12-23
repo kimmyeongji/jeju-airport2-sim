@@ -203,11 +203,11 @@ export function TopBar({
           <p>이 웹사이트는 제주 제2공항 건설이 제주의 자연환경에 미칠 영향을 시민들에게 보여주기 위해 만들어졌습니다.</p>
           <ul className="about-links">
             <li>
-              <span>Contact</span>
+              <span>Contact |</span>
               <a href="mailto:myeongji0888@gmail.com">myeongji0888@gmail.com</a>
             </li>
             <li>
-              <span>github</span>
+              <span>github |</span>
               <a href="https://github.com/kimmyeongji/jeju-airport2-sim" target="_blank" rel="noreferrer">
                 https://github.com/kimmyeongji/jeju-airport2-sim
               </a>

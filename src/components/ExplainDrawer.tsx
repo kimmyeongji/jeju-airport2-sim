@@ -68,7 +68,7 @@ export function ExplainDrawer({ open, topic, columns, onClose, onStartTour, onOp
                 </div>
               ))}
               <button className="btn btn-sm btn-primary btn-block" onClick={onStartTour}>
-                ▶ 핵심 포인트 투어 따라가기 (4단계)
+                ▶ 4단계 투어로 둘러보기
               </button>
               <h3>조작 방법</h3>
               <ul className="explain-list">
@@ -139,7 +139,7 @@ export function ExplainDrawer({ open, topic, columns, onClose, onStartTour, onOp
             <section>
               <h3>데이터 출처 · 산정 가정 · 한계</h3>
               <p className="explain-lead">
-                이 도구는 <b>실측·공개자료</b>와 <b>계획안</b>, <b>모식도·개념 위치</b>, <b>시뮬레이션 추정</b>을 섞어 씁니다. 지도 라벨의 점선 배지(모식)와 상세 카드의 배지로 구분할 수 있습니다.
+                이 도구는 <b>실측·공개자료</b>와 <b>계획안</b>, <b>모식도·개념 위치</b>, <b>시뮬레이션 추정</b>을 섞어 씁니다. 지도 라벨의 점선 배지(모식·관측)와 상세 카드의 배지로 구분할 수 있습니다.
               </p>
               {DATA_LIMITS.map((sec) => (
                 <div key={sec.heading} className="explain-block">

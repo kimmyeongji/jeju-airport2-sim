@@ -42,7 +42,7 @@ export function Timeline({ monthIdx, hour, playing, onMonth, onHour, onPlay, mon
               aria-selected={monthIdx === i}
               className={`tl-month ${monthIdx === i ? 'active' : ''}`}
               onClick={() => onMonth(i)}
-              title={`${m} · 기대 ${monthRates[i].toFixed(1)}건/만기`}
+              title={`${m} · 추정 ${monthRates[i].toFixed(1)}건 / 이착륙 1만 회당`}
             >
               <span className="tl-bar-wrap">
                 <span className="tl-bar" style={{ height: `${Math.max(8, k * 100)}%` }} />
@@ -74,7 +74,7 @@ export function Timeline({ monthIdx, hour, playing, onMonth, onHour, onPlay, mon
           <span className="tl-hour-value">{fmtHour(hour)}</span>
         </div>
         <div className="tl-caption">
-          <b>{MONTHS[monthIdx]}</b> · {monthRates[monthIdx].toFixed(1)}건 / 만기 10,000회
+          <b>{MONTHS[monthIdx]}</b> · {fmtHour(hour)} · 추정 {monthRates[monthIdx].toFixed(1)}건 / 이착륙 1만 회당
         </div>
       </div>
       {/* 선택한 월(계절)과 시간대에 따라 달라지는 맥락 설명 */}

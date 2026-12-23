@@ -2,13 +2,15 @@ import { TOUR_STEPS } from '../content/explain';
 
 interface Props {
   step: number;
+  /** 현재 월·시각·추정 수치처럼 단계에 따라 달라지는 짧은 맥락 (예: 계절 비교 단계) */
+  context?: string;
   onPrev: () => void;
   onNext: () => void;
   onClose: () => void;
 }
 
-/** 핵심 포인트 투어 말풍선 — 단계별 카메라 이동과 함께 뜨는 짧은 해설 */
-export function TourBubble({ step, onPrev, onNext, onClose }: Props) {
+/** 핵심 포인트 투어 말풍선 — 단계마다 질문 하나 · 볼 곳 하나 · 해볼 조작 하나를 보여 준다 */
+export function TourBubble({ step, context, onPrev, onNext, onClose }: Props) {
   const s = TOUR_STEPS[step];
   if (!s) return null;
   const last = step === TOUR_STEPS.length - 1;
@@ -16,14 +18,22 @@ export function TourBubble({ step, onPrev, onNext, onClose }: Props) {
     <div className="tour-bubble" role="dialog" aria-label="핵심 포인트 투어">
       <div className="tour-top">
         <span className="tour-step">
-          핵심 포인트 투어 {step + 1} / {TOUR_STEPS.length}
+          시작 안내 {step + 1} / {TOUR_STEPS.length}
         </span>
         <button className="tour-close" onClick={onClose} aria-label="투어 닫기">
           ✕
         </button>
       </div>
       <b className="tour-title">{s.title}</b>
-      <p className="tour-body">{s.body}</p>
+      <p className="tour-body">
+        <span className="tour-k">볼 곳</span>
+        {s.look}
+      </p>
+      <p className="tour-body">
+        <span className="tour-k">해보기</span>
+        {s.action}
+      </p>
+      {context && <p className="tour-context">{context}</p>}
       <div className="tour-actions">
         <button className="tour-btn" onClick={onClose}>
           건너뛰기
@@ -37,7 +47,7 @@ export function TourBubble({ step, onPrev, onNext, onClose }: Props) {
           ◀ 이전
         </button>
         <button className="tour-btn tour-next" onClick={last ? onClose : onNext}>
-          {last ? '탐색 시작' : '다음 ▶'}
+          {last ? '지도에서 계속 보기' : '다음 ▶'}
         </button>
       </div>
     </div>

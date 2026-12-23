@@ -158,6 +158,8 @@ export interface SceneState {
   emphasize?: string | null;
   /** 오름 절취 주제가 켜져 있는지 — 꺼져 있으면 오름 라벨·장애물 마커를 표시하지 않는다 */
   showOreum: boolean;
+  /** 첫 방문 시작 안내 카드가 지도 위에 떠 있는지 — 모바일에서 라벨이 카드 아래로 겹치지 않게 한다 */
+  showWelcome?: boolean;
 }
 
 export type ViewPreset = 'island' | 'overview' | 'birds' | 'runway' | 'east' | 'flood' | 'oreums' | 'top' | 'north' | 'south';
@@ -2159,7 +2161,7 @@ export class SimulationScene {
     // 데스크톱은 타임라인 위에 뜨는 지도 안내 배지(약 34px + 여백)까지 피해 라벨을 배치한다
     const bottomReserve = w < 700 ? tlH + 78 : tlH + 80;
     const maxBottom = h - bottomReserve;
-    const minTop = w < 700 ? 116 : w < 1120 ? 166 : 142;
+    const minTop = w < 700 ? (this.state?.showWelcome ? 322 : 116) : w < 1120 ? 166 : 142;
 
     const rank = (d: LabelDef): number => {
       if (d.id === this.hoverLabelId) return -1;

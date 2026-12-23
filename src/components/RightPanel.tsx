@@ -125,7 +125,7 @@ export function RightPanel(props: Props) {
           <span className="kpi-tab kpi-tab-birds">버드스트라이크</span>
           <span className="kpi-scenario">{scenarioName}</span>
           <span className="section-tag kpi-time">
-            {MONTHS_EN[monthIdx]} · {fmtHour(hour)}
+            {MONTHS[monthIdx]} · {fmtHour(hour)}
           </span>
         </div>
 
@@ -141,8 +141,9 @@ export function RightPanel(props: Props) {
             <div className="risk-number">
               {risk.expectedPer10k.toFixed(1)}
               <small>건</small>
+              <em className="risk-est" title="실제 관측 기록과 가정을 바탕으로 계산한 추정값입니다">추정</em>
             </div>
-            <div className="risk-unit">이착륙 1만 번당 예상 충돌 건수</div>
+            <div className="risk-unit">이착륙 1만 회당 예상 충돌 건수 · {MONTHS[monthIdx]} {fmtHour(hour)} 기준</div>
           </div>
           <div className="risk-ci">
             <span title="같은 조건으로 4만 번 반복했을 때 결과가 들어갈 법한 90% 범위입니다. 우연히 달라지는 정도만 반영합니다.">90% 예상 범위 · 4만 회 반복 기준</span>
@@ -313,10 +314,10 @@ export function RightPanel(props: Props) {
       <section className="panel-section">
         <div className="section-head">
           <h2>월별 버드스트라이크 위험</h2>
-          <span className="section-tag">{fmtHour(hour)} 기준 · 만기 1만 회당</span>
+          <span className="section-tag">{MONTHS[monthIdx]} {fmtHour(hour)} · 이착륙 1만 회당 · 추정</span>
         </div>
         <p className="chart-explain">
-          1~12월 각 달의 기대 충돌 건수를 <b>최소 절취 ↔ KDI 방식</b>으로 비교합니다. 모두 지금 시각({fmtHour(hour)}) 기준이며{' '}
+          1~12월 각 달의 예상 충돌 건수(추정)를 <b>최소 절취 ↔ KDI 방식</b>으로 비교합니다. 모두 지금 시각({fmtHour(hour)}) 기준이며{' '}
           <b>막대를 누르면 그 달로 이동</b>하고 설명 카드가 열립니다.
         </p>
         {/* 사계절 이동 추이 — 실제 관측 분포가 아닌 모식·가정임을 함께 명시한다 */}
@@ -505,10 +506,10 @@ function MonthChart({
       className="month-chart"
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label="1~12월 각 달의 기대 충돌 건수(만기 1만 회당)를 최소 절취와 KDI 방식으로 비교한 막대그래프. 막대를 누르면 그 달로 이동하고 설명 카드가 열립니다."
+      aria-label="1~12월 각 달의 예상 충돌 건수(추정, 이착륙 1만 회당)를 최소 절취와 KDI 방식으로 비교한 막대그래프. 막대를 누르면 그 달로 이동하고 설명 카드가 열립니다."
     >
       <text x={left - 2} y={9} className="chart-unit">
-        기대 충돌 건수 (건 / 만기 1만 회)
+        예상 충돌 건수 (추정 · 이착륙 1만 회당)
       </text>
       {[0, 0.5, 1].map((t) => (
         <g key={t}>

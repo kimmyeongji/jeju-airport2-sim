@@ -12,7 +12,8 @@ import { Timeline } from './components/Timeline';
 import { TOPIC_SHORT, TopBar, detailViewsFor, type AppMode, type Topic } from './components/TopBar';
 import { MapHint, TopicBar } from './components/TopicBar';
 import { TourBubble } from './components/TourBubble';
-import { TOUR_STEPS, buildInfoCard, type InfoContext } from './content/explain';
+import { WelcomeCard } from './components/WelcomeCard';
+import { TOUR_STEPS, buildInfoCard, fmtHour, type InfoContext } from './content/explain';
 import { OREUMS, type PresetKey } from './data/site';
 import { IslandScene } from './scene/IslandScene';
 import { SimulationScene, type LayerState, type ViewPreset } from './scene/SimulationScene';
@@ -72,9 +73,11 @@ export default function App() {
   const [view, setView] = useState<ViewPreset>('birds');
   const [autoRotate, setAutoRotate] = useState(false);
   const [methodOpen, setMethodOpen] = useState(false);
-  // 데스크톱은 좌우 패널이 기본 열림, 모바일·태블릿(≤1120px)은 바텀 시트/드로어가 기본 닫힘
-  const [leftOpen, setLeftOpen] = useState(isDesktopLayout);
-  const [rightOpen, setRightOpen] = useState(isDesktopLayout);
+  // 첫 방문에는 지도를 먼저 보여 주도록 PC·모바일 모두 좌우 패널을 접어 둔다(필요할 때 탭·버튼으로 연다)
+  const [leftOpen, setLeftOpen] = useState(false);
+  const [rightOpen, setRightOpen] = useState(false);
+  // 첫 방문 시작 안내 카드 (지도 위 짧은 질문 + 시작 버튼)
+  const [welcomeOpen, setWelcomeOpen] = useState(true);
   const [hiddenDrainMode, setHiddenDrainMode] = useState<HiddenDrainMode>('buried');
   const [rainfallMm, setRainfallMm] = useState(100);
   // 상세 모드의 분석 주제 — 오름 절취·버드스트라이크·숨골·침수를 각각 켜고 끌 수 있고, 여러 주제를 동시에 켤 수 있다.
@@ -266,8 +269,9 @@ export default function App() {
       floodAnimKey,
       emphasize,
       showOreum: topics.includes('oreum'),
+      showWelcome: mode === 'detail' && welcomeOpen,
     });
-  }, [mode, scenario, fields, risk, monthIdx, hour, exag, effectiveLayers, selectedId, sumgolResult, floodAnimKey, emphasize, topics]);
+  }, [mode, scenario, fields, risk, monthIdx, hour, exag, effectiveLayers, selectedId, sumgolResult, floodAnimKey, emphasize, topics, welcomeOpen]);
 
   useEffect(() => {
     sceneRef.current?.setAutoRotate(autoRotate);
@@ -319,6 +323,7 @@ export default function App() {
   }, []);
 
   const handleMode = useCallback((m: AppMode) => {
+    setWelcomeOpen(false);
     setMode(m);
     closeSheetsForSmall();
     setViewsOpen(false);
@@ -416,6 +421,7 @@ export default function App() {
   const applyTourStep = useCallback((i: number) => {
     const step = TOUR_STEPS[i];
     if (!step) return;
+    setWelcomeOpen(false);
     setTourStep(i);
     setExplainOpen(false);
     setInfoId(null);
@@ -423,8 +429,9 @@ export default function App() {
     setEmphasize(null);
     setEmphPinned(null);
     setHintVisible(false);
-    setLeftOpen(false);
-    setRightOpen(false);
+    const desktop = isDesktopLayout();
+    setLeftOpen(desktop && step.panel === 'left');
+    setRightOpen(desktop && step.panel === 'right');
     if (step.mode === 'island') {
       setMode('island');
       const f = step.islandFocus ?? 'overview';
@@ -432,22 +439,49 @@ export default function App() {
       islandFocusRef.current = f;
       islandSceneRef.current?.focus(f);
     } else {
-      const tp = step.topic ?? 'birds';
+      const tps = step.topics && step.topics.length ? (step.topics as Topic[]) : ([ 'birds' ] as Topic[]);
+      const tp = tps[tps.length - 1];
       const v = (step.view ?? TOPIC_VIEW[tp]) as ViewPreset;
       setMode('detail');
-      setTopics([tp]);
-      topicsRef.current = [tp];
+      setTopics(tps);
+      topicsRef.current = tps;
       topicRef.current = tp;
       setView(v);
       pendingViewRef.current = v;
+      setLayers((prev) => {
+        const nl = { ...prev };
+        if (tps.includes('birds')) {
+          nl.heatmap = true;
+          nl.birds = true;
+          nl.hotspots = true;
+        }
+        if (tps.includes('flood')) nl.sumgol = true;
+        if (tps.includes('oreum')) {
+          nl.cutColors = true;
+          nl.ghost = true;
+          nl.ols = true;
+          nl.labels = true;
+        }
+        return nl;
+      });
       if (tp === 'flood') setFloodAnimKey((k) => k + 1);
       sceneRef.current?.setView(v);
     }
   }, []);
   const startTour = useCallback(() => applyTourStep(0), [applyTourStep]);
-  /** 투어를 끝내거나 건너뛰면 데스크톱 패널을 다시 열어 탐색을 이어 갈 수 있게 한다 */
+  /** 시작 안내에서 '지도에서 둘러보기' → 투어 시작, '바로 지도 보기' → 안내만 닫고 자유 탐색 */
+  const handleWelcomeTour = useCallback(() => {
+    setWelcomeOpen(false);
+    startTour();
+  }, [startTour]);
+  const handleWelcomeDismiss = useCallback(() => {
+    setWelcomeOpen(false);
+    setHintVisible(true);
+  }, []);
+  /** 투어를 끝내거나 건너뛰면 현재 지도·주제를 유지한 채 계속 탐색할 수 있게 한다 */
   const finishTour = useCallback(() => {
     setTourStep(null);
+    setInfoId(null);
     if (isDesktopLayout()) {
       setLeftOpen(true);
       setRightOpen(true);
@@ -479,6 +513,7 @@ export default function App() {
   }, [handleMode, handleTopic, closeSheetsForSmall]);
 
   const handleEnterDetail = useCallback(() => {
+    setWelcomeOpen(false);
     setMode('detail');
     closeSheetsForSmall();
     setViewsOpen(false);
@@ -598,7 +633,10 @@ export default function App() {
       {mode === 'detail' && (
         <>
           <TopicBar topics={topics} onTopic={handleTopic} />
-          {hintVisible && <MapHint topics={topics} topic={topic} monthIdx={monthIdx} />}
+          {welcomeOpen && mode === 'detail' && !tourStep && (
+            <WelcomeCard onStartTour={handleWelcomeTour} onDismiss={handleWelcomeDismiss} />
+          )}
+          {hintVisible && !welcomeOpen && <MapHint topics={topics} topic={topic} monthIdx={monthIdx} />}
           {!hintVisible && (
             <button className="hint-help" onClick={() => setHintVisible(true)} aria-label="지도 기호 안내 다시 보기" title="지도 기호 안내 다시 보기">
               지도 읽는 법
@@ -615,18 +653,7 @@ export default function App() {
       )}
       {mode === 'detail' && !rightOpen && (
         <button className="panel-tab tab-right" onClick={() => setRightOpen(true)} title="오른쪽 분석 패널 펼치기">
-          <span className="tab-kpi">
-            {topics.length > 1
-              ? '복합 분석'
-              : topic === 'birds'
-                ? `${risk.expectedPer10k.toFixed(1)}건 · ${riskLevelLabel(risk.expectedPer10k)}`
-                : topic === 'oreum'
-                  ? `${scenario.stats.filter((s) => s.status === 'cut').length}곳 절취 · ${formatVolume(scenario.oreumCutM3)}`
-                  : sumgolResult.floodedAreaKm2 > 0.005
-                    ? `${sumgolResult.floodedAreaKm2.toFixed(2)}㎢ 침수`
-                    : '침수 없음'}
-          </span>
-          ◂ 분석
+          {topics.length > 1 ? '복합 분석' : topic === 'birds' ? '위험 분석' : topic === 'oreum' ? '오름 분석' : '침수 분석'} · 추정 보기 ◂
         </button>
       )}
 
@@ -798,6 +825,7 @@ export default function App() {
       {tourStep !== null && tourStep < TOUR_STEPS.length && (
         <TourBubble
           step={tourStep}
+          context={tourStep === 1 ? `${MONTHS[monthIdx]} ${fmtHour(hour)} 기준 · 예상 ${risk.expectedPer10k.toFixed(1)}건 / 이착륙 1만 회당 (추정)` : undefined}
           onPrev={() => applyTourStep(Math.max(0, tourStep - 1))}
           onNext={() => applyTourStep(tourStep + 1)}
           onClose={finishTour}

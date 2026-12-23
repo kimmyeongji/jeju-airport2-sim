@@ -416,10 +416,10 @@ function monthCard(monthIdx: number, ctx: InfoContext): InfoCardData {
     id: `month:${monthIdx}`,
     category: '월별 위험 · 막대',
     title: `${MONTHS[monthIdx]} — ${season.label}`,
-    subtitle: `현재 시각 ${fmtHour(ctx.hour)} 기준 · 이착륙 1만 번당 예상 충돌 건수`,
+    subtitle: `현재 시각 ${fmtHour(ctx.hour)} 기준 · 이착륙 1만 회당 예상 충돌 건수(추정)`,
     summary: `${MONTHS[monthIdx]}은 ${season.label}입니다. ${mig.monthLabel} — ${mig.note}. 이 달의 도래 지수가 가장 높은 종군은 ${sp[0].name}(${sp[0].idx.toFixed(2)})입니다.`,
     metrics: [
-      { label: '현재 시나리오', value: `${ctx.monthVals[monthIdx].toFixed(1)}건`, note: curName, tone: 'amber' },
+      { label: '현재 시나리오 (추정)', value: `${ctx.monthVals[monthIdx].toFixed(1)}건`, note: `${curName} · 이착륙 1만 회당`, tone: 'amber' },
       { label: '연중 최고', value: `${peak + 1}월 ${ctx.monthVals[peak].toFixed(1)}건`, note: '현재 시나리오 기준' },
       { label: '연중 최저', value: `${low + 1}월 ${ctx.monthVals[low].toFixed(1)}건`, note: '현재 시나리오 기준' },
       { label: '종군별 도래 지수', value: `${sp[0].idx.toFixed(2)} / ${sp[1].idx.toFixed(2)}`, note: `${sp[0].name} / ${sp[1].name} (높은 순)` },
@@ -696,44 +696,61 @@ export const DATA_LIMITS: { heading: string; items: string[] }[] = [
   },
 ];
 
-// ─────────────────────────── 핵심 포인트 투어 (3~4단계) ───────────────────────────
+// ─────────────────────────── 핵심 포인트 투어 (4단계) ───────────────────────────
 
 export interface TourStep {
   /** 이 단계에서 적용할 화면 상태 */
   mode: 'island' | 'detail';
-  topic?: 'birds' | 'flood';
+  /** 켤 분석 주제 (복수 가능) */
+  topics?: ('oreum' | 'birds' | 'flood')[];
   view?: string;
   islandFocus?: string;
+  /** 데스크톱에서 함께 열어 둘 패널 — 모바일에서는 닫힌 시트로 두고 아래 버튼으로 연다 */
+  panel?: 'left' | 'right' | 'none';
+  /** 짧은 질문 하나 */
   title: string;
-  body: string;
+  /** 지도에서 볼 곳 하나 */
+  look: string;
+  /** 해볼 조작 하나 */
+  action: string;
 }
 
 export const TOUR_STEPS: TourStep[] = [
   {
-    mode: 'island',
-    islandFocus: 'overview',
-    title: '① 제주 전도 — 두 공항과 주변 지형',
-    body: '실측 SRTM 지형 위에 제주국제공항(기존)과 제2공항 예정지가 직선 약 37km 떨어져 있습니다. 성산일출봉·우도·하도종달 철새도래지가 예정지 주변에 있다는 점을 먼저 확인하세요.',
-  },
-  {
     mode: 'detail',
-    topic: 'birds',
+    topics: ['birds'],
     view: 'birds',
-    title: '② 버드스트라이크 — 어디서 새가 몰리나',
-    body: 'GBIF 좌표 관측 기록(2010–2026)을 공간 분포로 반영하면 기록은 하도·종달 연안, 하도종달~성산 농경지, 오조천 하구·성산 연안에 집중됩니다. 붉은 빛무리는 위험 열점, 퍼지는 원형 파형은 서식지 표시(모식), 붉은 새는 활주로 주변 위험 조류입니다.',
+    panel: 'none',
+    title: '활주로 예정지와 철새도래지, 얼마나 가까울까요?',
+    look: '화면 가운데 활주로 예정지와 위쪽 해안의 하도종달·오조리 철새도래지를 찾아보세요.',
+    action: '지도를 드래그해 돌려 보고, 궁금한 이름표를 눌러 자세히 볼 수 있어요. 제주 전체 모습은 위쪽 ‘제주 전도’ 탭에 있어요.',
   },
   {
     mode: 'detail',
-    topic: 'flood',
+    topics: ['birds'],
+    view: 'birds',
+    panel: 'right',
+    title: '새와 비행기가 어디에서 마주칠 수 있을까요?',
+    look: '하늘색·주황색 비행 경로와 붉은 빛무리(위험이 높게 계산된 공기층), 빨갛게 표시된 새를 찾아보세요.',
+    action: '아래 타임라인에서 1월과 7월을 번갈아 눌러 보세요. 선택한 달·시간에 따라 예상 충돌 수(추정)가 어떻게 달라지는지 볼 수 있어요.',
+  },
+  {
+    mode: 'detail',
+    topics: ['oreum'],
+    view: 'oreums',
+    panel: 'left',
+    title: '오름을 깎으면 지형이 어떻게 달라질까요?',
+    look: '빨간색은 깎이는 오름, 파란색은 흙을 메우는 곳, 보라색 반투명은 공사 전 원래 지형이에요.',
+    action: '왼쪽 설정(휴대폰은 아래 ‘설정’ 버튼)에서 ‘최소 절취’와 ‘KDI 방식’을 번갈아 눌러 지형과 깎는 양을 비교해 보세요.',
+  },
+  {
+    mode: 'detail',
+    topics: ['flood'],
     view: 'flood',
-    title: '③ 숨골·침수 — 사라지면 물이 고인다',
-    body: '공항을 지으면 부지 안 숨골 10곳(모식)과 온평천이 사라진다고 가정합니다. 빗물이 저지대 3곳에 고인다는 그릇 모델을 보여줍니다. 왼쪽 설정에서 강우량과 매몰·유지 가정을 바꿔 보세요.',
-  },
-  {
-    mode: 'detail',
-    topic: 'birds',
-    view: 'overview',
-    title: '④ 직접 탐색하기',
-    body: '3D 지도를 드래그해 돌리고, 오름·서식지·공항 라벨을 눌러 상세 카드를 열어 보세요. 하단 타임라인으로 월·시각을 바꾸면 위험도·차트·한 줄 해설이 함께 갱신됩니다. 오른쪽 "해설 · 근거"에서 시나리오 비교·원리·용어집을 볼 수 있습니다.',
+    panel: 'left',
+    title: '숨골이 막히면 빗물은 어디로 갈까요?',
+    look: '파란색으로 표시된 낮은 땅(온평리·신산리·수산리 남부)과 부지 안 숨골(붉은 고리)을 찾아보세요.',
+    action: '왼쪽 설정(휴대폰은 ‘설정’ 버튼)에서 강우량을 바꾸거나 ‘숨골·온평천 유지’와 ‘공항 건설(매몰)’을 비교해 보세요.',
   },
 ];
+

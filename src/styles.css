@@ -5433,7 +5433,7 @@ details.fold[open] > summary {
 
 .about-links span {
   flex-shrink: 0;
-  width: 52px;
+  width: 60px;
   color: #8fa2bb;
   font-weight: 700;
   font-size: 10.5px;
@@ -5461,4 +5461,160 @@ details.fold[open] > summary {
     top: 96px;
     right: 8px;
   }
+}
+
+/* ═══════════════════ v0.15: 첫 방문 시작 안내 + 쉬운 4단계 투어 ═══════════════════ */
+.welcome-card {
+  position: fixed;
+  left: 18px;
+  bottom: calc(var(--tl-h, 104px) + 34px);
+  z-index: 26;
+  width: 356px;
+  max-width: calc(100vw - 24px);
+  padding: 14px 15px 13px;
+  border-radius: 16px;
+  background: rgba(9, 15, 26, 0.95);
+  border: 1px solid rgba(94, 234, 212, 0.5);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: infoSlideIn 0.2s ease-out;
+}
+
+.welcome-kicker {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #5eead4;
+}
+
+.welcome-title {
+  margin: 4px 0 5px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+
+.welcome-desc {
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #b9c9dc;
+}
+
+.welcome-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.welcome-btn {
+  padding: 9px 10px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+
+.welcome-primary {
+  flex: 1.25;
+  border: 1px solid rgba(94, 234, 212, 0.65);
+  background: linear-gradient(180deg, rgba(45, 212, 191, 0.28), rgba(13, 148, 136, 0.24));
+  color: #d5fffa;
+}
+
+.welcome-primary:hover {
+  background: linear-gradient(180deg, rgba(45, 212, 191, 0.4), rgba(13, 148, 136, 0.32));
+  color: #fff;
+}
+
+.welcome-secondary {
+  flex: 1;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(148, 163, 184, 0.08);
+  color: #cbd5e1;
+}
+
+.welcome-secondary:hover {
+  border-color: rgba(148, 163, 184, 0.55);
+  color: #fff;
+}
+
+@media (max-width: 1120px) {
+  .welcome-card {
+    left: 12px;
+    right: 12px;
+    top: 150px;
+    bottom: auto;
+    width: auto;
+    max-width: 420px;
+    padding: 12px 13px 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .welcome-card {
+    left: 8px;
+    right: 8px;
+    top: 148px;
+    max-width: none;
+    padding: 11px 12px 11px;
+    border-radius: 14px;
+  }
+  .welcome-title {
+    font-size: 14.5px;
+    margin: 2px 0 4px;
+  }
+  .welcome-desc {
+    font-size: 11px;
+    margin-bottom: 9px;
+  }
+  .welcome-btn {
+    padding: 8px 8px;
+    font-size: 11.5px;
+  }
+}
+
+/* 투어 말풍선: 질문 · 볼 곳 · 해보기 */
+.tour-k {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(94, 234, 212, 0.14);
+  border: 1px solid rgba(94, 234, 212, 0.32);
+  color: #99f6e4;
+  font-size: 9.5px;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+
+.tour-context {
+  margin: -2px 0 9px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(94, 234, 212, 0.08);
+  border: 1px solid rgba(94, 234, 212, 0.22);
+  color: #b9f5ec;
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+/* 수치 옆 '추정' 표시 */
+.risk-est {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fde68a;
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 800;
+  vertical-align: 6px;
 }
