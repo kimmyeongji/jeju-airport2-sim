@@ -26,8 +26,8 @@ export function WelcomeCard({ onStartTour, onDismiss }: Props) {
       <section className="welcome-card" role="dialog" aria-modal="true" aria-label="시작 안내">
         <div className="welcome-card-body">
           <span className="welcome-kicker">제주 제2공항 시뮬레이션</span>
-          <h2 className="welcome-title">제2공항 활주로는 철새도래지와 얼마나 가까울까요?</h2>
-          <p className="welcome-desc">활주로 예정지와 철새도래지를 3D 지도에서 함께 살펴보세요.</p>
+          <h2 className="welcome-title">제2공항이 들어서면 제주는 어떻게 바뀔까요?</h2>
+          <p className="welcome-desc">조류 충돌, 오름 절취, 숨골과 침수 등 세 가지 문제를 중심으로 제2공항 문제를 살펴봅시다</p>
         </div>
         <div className="welcome-actions">
           <button type="button" className="welcome-btn welcome-primary" onClick={onStartTour} autoFocus>
