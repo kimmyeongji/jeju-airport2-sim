@@ -99,14 +99,15 @@ export function RightPanel(props: Props) {
   const migSeason = migrationSeasonOf(monthIdx);
 
   // 위험 등급(모델 가정 기준의 표시용 구분): 3건 미만 낮음 / 3~6건 주의 / 6~10건 높음 / 10건 이상 매우 높음
+  // 위험 수준은 제주공항에 보고된 비율(이착륙 1만 회당 약 1.3건)을 기준 배수로 나눈 표시용 구분이다
   const lvl =
-    risk.expectedPer10k >= 10
+    risk.expectedPer10k >= 4.0
       ? { cls: 'lvl-4', label: '매우 높음' }
-      : risk.expectedPer10k >= 6
+      : risk.expectedPer10k >= 2.6
         ? { cls: 'lvl-3', label: '높음' }
-        : risk.expectedPer10k >= 3
-          ? { cls: 'lvl-2', label: '주의' }
-          : { cls: 'lvl-1', label: '낮음' };
+        : risk.expectedPer10k >= 1.3
+          ? { cls: 'lvl-2', label: '평균 이상' }
+          : { cls: 'lvl-1', label: '평균 이하' };
 
   return (
     <aside className={`panel panel-right risk-${lvl.cls}`}>
@@ -129,7 +130,7 @@ export function RightPanel(props: Props) {
           </span>
         </div>
 
-        <div className={`risk-level ${lvl.cls}`} title="모델 가정에 기반한 표시용 등급입니다(절대적 위험 등급이 아님)">
+        <div className={`risk-level ${lvl.cls}`} title="제주공항에 보고된 비율(1만 회당 약 1.3건)을 기준으로 나눈 표시용 구분입니다. 관측 기록 편향·가정에 따라 달라질 수 있습니다.">
           <span className="risk-level-pulse" aria-hidden />
           <span className="risk-level-label">위험 수준</span>
           <b>{lvl.label}</b>
@@ -185,8 +186,13 @@ export function RightPanel(props: Props) {
             </div>
           ))}
         </div>
+        <p className="risk-driver">
+          현재 가장 큰 요인은 <b>{risk.bySpecies[0].name}({Math.round(risk.bySpecies[0].share * 100)}%)</b>과{' '}
+          <b>{risk.byOp[0].label}</b>입니다. 제주공항에 보고된 비율(1만 회당 약 1.3건)을 기준으로 맞췄는데, 보고되지 않은 충돌은 빠져 있어 실제 위험이
+          이보다 낮다고 단정할 수 없습니다.
+        </p>
         <p className="footnote">
-          정확한 사고 건수 예측이라기보다 <b>시나리오별 차이</b>와 <b>계절·시간대별 경향</b>을 비교하는 데 써 주세요.
+          숫자는 가정에 따라 달라지지만, <b>어느 계절·구간·새 종류에서 위험이 커지는지</b>와 시나리오별 차이를 읽는 데 써 주세요.
         </p>
 
         <Accordion title="운항 구간별 기여" meta="접근·출발 4개 구간">

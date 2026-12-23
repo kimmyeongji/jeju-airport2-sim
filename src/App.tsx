@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ExplainDrawer, type ScenarioCompareColumn } from './components/ExplainDrawer';
+import { ExplainDrawer, type ScenarioCompareColumn, type StakesSnapshot } from './components/ExplainDrawer';
 import { FloodPanel } from './components/FloodPanel';
 import { InfoDrawer } from './components/InfoDrawer';
 import { IslandPanel } from './components/IslandPanel';
@@ -13,8 +13,9 @@ import { TOPIC_SHORT, TopBar, detailViewsFor, type AppMode, type Topic } from '.
 import { MapHint, TopicBar } from './components/TopicBar';
 import { TourBubble } from './components/TourBubble';
 import { WelcomeCard } from './components/WelcomeCard';
-import { TOUR_STEPS, buildInfoCard, fmtHour, type InfoContext } from './content/explain';
+import { TOUR_STEPS, buildInfoCard, fmtHour, scenarioLabel, type InfoContext } from './content/explain';
 import { OREUMS, type PresetKey } from './data/site';
+import { CROPLAND_STATS } from './data/landuse';
 import { IslandScene } from './scene/IslandScene';
 import { SimulationScene, type LayerState, type ViewPreset } from './scene/SimulationScene';
 import { getBirdFields, type BirdFields } from './sim/birds';
@@ -149,6 +150,27 @@ export default function App() {
     [engine, fields, scenario, hour],
   );
   const monthRates = useMemo(() => chart.map((c) => c.current), [chart]);
+  const stakesSnapshot = useMemo<StakesSnapshot>(() => {
+    const peakIdx = monthRates.indexOf(Math.max(...monthRates));
+    const lowIdx = monthRates.indexOf(Math.min(...monthRates));
+    return {
+      cutOreums: scenario.stats.filter((s) => s.status === 'cut').length,
+      totalCut: formatVolume(scenario.totalCutM3),
+      oreumCut: formatVolume(scenario.oreumCutM3),
+      farmlandKm2: CROPLAND_STATS.croplandInFootprintKm2.toFixed(2),
+      birdRate: risk.expectedPer10k.toFixed(1),
+      birdPeak: monthRates[peakIdx].toFixed(1),
+      birdPeakMonth: `${peakIdx + 1}월`,
+      birdLow: monthRates[lowIdx].toFixed(1),
+      birdLowMonth: `${lowIdx + 1}월`,
+      monthLabel: MONTHS[monthIdx],
+      timeLabel: fmtHour(hour),
+      floodArea: sumgolResult.floodedAreaKm2.toFixed(2),
+      floodDepth: sumgolResult.maxDepthM.toFixed(1),
+      rainfallMm,
+      hiddenBuried: hiddenDrainMode === 'buried',
+    };
+  }, [scenario, risk, monthRates, monthIdx, hour, sumgolResult, rainfallMm, hiddenDrainMode]);
 
   // 상세 카드(2단계) — id와 현재 상태로 실시간 생성
   const infoCtx = useMemo<InfoContext>(
@@ -825,7 +847,15 @@ export default function App() {
       {tourStep !== null && tourStep < TOUR_STEPS.length && (
         <TourBubble
           step={tourStep}
-          context={tourStep === 1 ? `${MONTHS[monthIdx]} ${fmtHour(hour)} 기준 · 예상 ${risk.expectedPer10k.toFixed(1)}건 / 이착륙 1만 회당 (추정)` : undefined}
+          context={
+            tourStep === 1
+              ? `${MONTHS[monthIdx]} ${fmtHour(hour)} 기준 · 예상 ${risk.expectedPer10k.toFixed(1)}건 / 이착륙 1만 회당 (추정) · 1월 ${monthRates[0].toFixed(1)}건 / 7월 ${monthRates[6].toFixed(1)}건`
+              : tourStep === 2
+                ? `${scenarioLabel(presetKey, isNoDaesusan)} · 오름 ${scenario.stats.filter((s) => s.status === 'cut').length}곳 깎음 · 총 ${formatVolume(scenario.totalCutM3)} · 농지 ${CROPLAND_STATS.croplandInFootprintKm2.toFixed(2)}㎢ 사라짐(가정)`
+                : tourStep === 3
+                  ? `강우 ${rainfallMm}mm · ${hiddenDrainMode === 'buried' ? '공항 건설(숨골 매몰) 가정' : '숨골·온평천 유지 가정'} · 침수 ${sumgolResult.floodedAreaKm2.toFixed(2)}㎢ · 최대 ${sumgolResult.maxDepthM.toFixed(1)}m (추정)`
+                  : undefined
+          }
           onPrev={() => applyTourStep(Math.max(0, tourStep - 1))}
           onNext={() => applyTourStep(tourStep + 1)}
           onClose={finishTour}
@@ -838,6 +868,7 @@ export default function App() {
         open={explainOpen}
         topic={topic}
         columns={compareColumns}
+        snapshot={stakesSnapshot}
         onClose={() => setExplainOpen(false)}
         onStartTour={startTour}
         onOpenMethod={handleOpenMethodDoc}

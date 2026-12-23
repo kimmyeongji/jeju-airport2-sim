@@ -49,9 +49,9 @@ const ISLAND_BUTTONS: { id: string; label: string }[] = [
 ];
 
 const SUBTITLE: Record<Topic, string> = {
-  oreum: '오름 절취 — 깎는 깊이·흙의 양·높이 한계를 넘는 곳 (실측 지형 + 단순화한 높이 한계)',
-  birds: '버드스트라이크 — 조류 위험 히트맵 · 서식지 경보 · 비행경로 (공간·계절은 GBIF 관측 기반, 개체수·고도는 가정)',
-  flood: '숨골 · 침수 — 숨골이 막히면 낮은 땅에 물이 고이는 모습 (숨골 위치·물 높이는 가정)',
+  oreum: '제2공항이 제주 환경에 미칠 영향 — 오름 깎기와 사라지는 농지',
+  birds: '제2공항이 제주 환경에 미칠 영향 — 새 충돌 위험과 서식지 변화',
+  flood: '제2공항이 제주 환경에 미칠 영향 — 숨골이 막히면 생기는 침수',
 };
 
 interface Props {
@@ -93,19 +93,13 @@ export function TopBar({
   const detailViews = detailViewsFor(topic);
   const multi = topics.length > 1;
   const detailTopicClass = multi ? 'topic-multi' : `topic-${topic}`;
-  const subtitle = multi
-    ? `복합 분석 — ${topics.map((t) => TOPIC_SHORT[t]).join(' + ')} (각 모델의 가정·관측 구분은 해설·근거 참고)`
-    : SUBTITLE[topic];
-  const badge =
+  const subtitle =
     mode === 'island'
-      ? '실측 지형 모형 · v0.15'
+      ? '제2공항이 제주 환경에 미칠 영향 — 제주 전도에서 위치와 주변 지형 보기'
       : multi
-        ? '복합 분석 · 가정 기반'
-        : topic === 'birds'
-          ? '새 충돌 위험 · 관측+가정'
-          : topic === 'oreum'
-            ? '오름 절취 계산 · 높이 한계는 단순화'
-            : '숨골·침수 · 가정 기반 계산';
+        ? `제2공항이 제주 환경에 미칠 영향 — ${topics.map((t) => TOPIC_SHORT[t]).join(' + ')} 함께 보기`
+        : SUBTITLE[topic];
+  const badge = mode === 'island' ? '제주 전도 · 실측 지형 모형 v0.16' : multi ? '환경 변화·위험 시뮬레이션' : '환경 변화·위험 시뮬레이션';
   return (
     <header className={`topbar mode-${mode} ${mode === 'detail' ? detailTopicClass : ''}`}>
       <div className="brand">
@@ -135,12 +129,10 @@ export function TopBar({
             제주 제2공항 <span>시뮬레이션</span>
           </h1>
           <p>
-            {mode === 'island'
-              ? '제주 전도 — 제주국제공항 · 제2공항 예정지 · 성산일출봉 · 우도 · 하도종달 철새도래지 (실측 지형 모형)'
-              : subtitle}
+            {subtitle}
           </p>
         </div>
-        <span className="badge badge-demo" title="지형은 SRTM 실측 고도, 지명은 OSM 좌표. 활주로 기준점·OLS·비행경로·조류·숨골 침수 모델은 추정·가정입니다">
+        <span className="badge badge-demo" title="제2공항 건설이 제주의 지형·농지·새·물 환경을 어떻게 바꾸는지 보여 주는 시뮬레이션입니다. 일부는 공개 자료, 일부는 추정·가정입니다.">
           {badge}
         </span>
       </div>

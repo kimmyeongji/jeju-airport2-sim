@@ -10,10 +10,29 @@ export interface ScenarioCompareColumn {
   rows: { label: string; value: string }[];
 }
 
+export interface StakesSnapshot {
+  cutOreums: number;
+  totalCut: string;
+  oreumCut: string;
+  farmlandKm2: string;
+  birdRate: string;
+  birdPeak: string;
+  birdPeakMonth: string;
+  birdLow: string;
+  birdLowMonth: string;
+  monthLabel: string;
+  timeLabel: string;
+  floodArea: string;
+  floodDepth: string;
+  rainfallMm: number;
+  hiddenBuried: boolean;
+}
+
 interface Props {
   open: boolean;
   topic: Topic;
   columns: ScenarioCompareColumn[];
+  snapshot: StakesSnapshot;
   onClose: () => void;
   onStartTour: () => void;
   onOpenMethod: () => void;
@@ -32,7 +51,7 @@ const TABS: { id: TabId; label: string }[] = [
 /**
  * 3단계 — 심층 해설 드로어. 읽기 가이드 / 시나리오 비교 / 원리 해설(활성 탭 연동) / 데이터·한계 / 용어집.
  */
-export function ExplainDrawer({ open, topic, columns, onClose, onStartTour, onOpenMethod }: Props) {
+export function ExplainDrawer({ open, topic, columns, snapshot, onClose, onStartTour, onOpenMethod }: Props) {
   const [tab, setTab] = useState<TabId>('guide');
   if (!open) return null;
   const pr = PRINCIPLES[topic];
@@ -60,7 +79,32 @@ export function ExplainDrawer({ open, topic, columns, onClose, onStartTour, onOp
         <div className="explain-body">
           {tab === 'guide' && (
             <section>
-              <h3>이 시뮬레이션이 답하려는 3가지 질문</h3>
+              <div className="stakes-box">
+                <b>이 페이지가 보여 주는 변화와 위험</b>
+                <ul>
+                  <li>
+                    <b>지형·농지</b> — 지금 시나리오에서 오름 {snapshot.cutOreums}곳을 깎아 총 {snapshot.totalCut}(오름 {snapshot.oreumCut})의 흙이 움직이고, 계획
+                    부지 안 농지 {snapshot.farmlandKm2}㎢가 사라진다고 가정합니다(모델 계산).
+                  </li>
+                  <li>
+                    <b>새 충돌</b> — {snapshot.monthLabel} {snapshot.timeLabel} 기준 이착륙 1만 회당 <b>약 {snapshot.birdRate}건(추정)</b>, 가장 높은{' '}
+                    {snapshot.birdPeakMonth}은 약 {snapshot.birdPeak}건, 가장 낮은 {snapshot.birdLowMonth}은 약 {snapshot.birdLow}건입니다. 제주공항에 보고된
+                    비율(1만 회당 약 1.3건)보다 높은 시기가 있으며, 보고되지 않은 충돌은 빠져 있어 실제 위험이 더 클 수 있습니다.
+                  </li>
+                  <li>
+                    <b>숨골·침수</b> —{' '}
+                    {snapshot.hiddenBuried
+                      ? `공항 건설로 숨골이 막힌다고 가정하면 강우 ${snapshot.rainfallMm}mm에 ${snapshot.floodArea}㎢가 잠기고 최대 ${snapshot.floodDepth}m까지 고입니다(단순 계산).`
+                      : '숨골·온평천을 유지한다고 가정하면 지표 침수가 없다고 계산됩니다. 공항 건설(매몰)로 바꾸면 물이 고이는 정도를 비교할 수 있습니다.'}{' '}
+                    실제 물 흐름·지하수·배수시설 자료로 확인이 필요합니다.
+                  </li>
+                </ul>
+                <p>
+                  모든 숫자는 현재 선택한 조건에서 계산한 <b>추정</b>이며 관측 기록 편향·가정에 따라 달라질 수 있습니다. 그래도 무엇이 얼마나 달라지고, 어느
+                  계절·구간에서 위험이 커지는지는 보여 줍니다. 자세한 가정과 한계는 ‘데이터 · 한계’ 탭과 방법론 문서에 있습니다.
+                </p>
+              </div>
+              <h3>이 시뮬레이션이 답하려는 질문</h3>
               {READ_GUIDE.questions.map((q) => (
                 <div key={q.q} className="guide-q">
                   <b>{q.q}</b>
