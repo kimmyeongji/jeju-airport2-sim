@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "verify:numbers": "node scripts/verify-numbers.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
