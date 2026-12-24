@@ -6,6 +6,7 @@ import { OREUMS, type PresetKey } from '../data/site';
 import { BIRD_SPECIES, HABITAT_SITES, MIGRATION_SEASONS, migrationOf, migrationSeasonOf } from '../data/birds';
 import { GBIF_OBS } from '../data/birdObservations';
 import { BIRD_SPATIAL } from '../data/birdSpatial';
+import { CIVIC_CLAIMS, claimSources } from '../data/civicSources';
 import { formatVolume, type ScenarioResult } from '../sim/scenario';
 import { PanelTabs } from './TopicBar';
 import type { Topic } from './TopBar';
@@ -188,12 +189,39 @@ export function RightPanel(props: Props) {
         </div>
         <p className="risk-driver">
           현재 가장 큰 요인은 <b>{risk.bySpecies[0].name}({Math.round(risk.bySpecies[0].share * 100)}%)</b>와{' '}
-          <b>{risk.byOp[0].label}</b>입니다. 제주공항에 보고된 비율(1만 회당 약 1.3건)을 기준으로 맞췄는데, 보고되지 않은 충돌은 빠져 있어 실제 위험이
-          이보다 낮다고 단정할 수 없습니다.
+          <b>{risk.byOp[0].label}</b>입니다. 비상도민회의는 정부 평가가 2021년보다 조류충돌 위험도를 낮췄다고 주장합니다(아래 ‘비상도민회의
+          주장’에 근거·원문 링크). 이 모델은 그 주장을 확인하기 위한 비교 도구로, 제주공항에 보고된 비율(1만 회당 약 1.3건)을 기준으로
+          맞췄는데 보고되지 않은 충돌은 빠져 있어 실제 위험이 이보다 낮다고 단정할 수 없습니다.
         </p>
         <p className="footnote">
           숫자는 가정에 따라 달라지지만, <b>어느 계절·구간·새 종류에서 위험이 커지는지</b>와 시나리오별 차이를 읽는 데 써 주세요.
         </p>
+
+        <Accordion title="비상도민회의 주장 (핵심)" meta="1순위 · 2026-12-25 확인" defaultOpen>
+          <ul className="explain-list" style={{ margin: 0, paddingLeft: 18 }}>
+            {CIVIC_CLAIMS.filter((c) => c.topic === '새 충돌').map((c) => {
+              const src = claimSources(c);
+              return (
+                <li key={c.id} style={{ marginBottom: 8 }}>
+                  <b>{c.claim}</b> — {c.detail}{' '}
+                  <span style={{ opacity: 0.85 }}>
+                    (비상도민회의 주장 · 근거:{' '}
+                    {src.map((s, i) => (
+                      <span key={s.id}>
+                        {i > 0 && ', '}
+                        {s.publisher} {s.date}{' '}
+                        <a href={s.url} target="_blank" rel="noreferrer noopener">
+                          원문
+                        </a>
+                      </span>
+                    ))}
+                    )
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Accordion>
 
         <Accordion title="운항 구간별 기여" meta="접근·출발 4개 구간">
           <div className="op-list">
@@ -243,7 +271,7 @@ export function RightPanel(props: Props) {
           </p>
         </Accordion>
 
-        <Accordion title="정부 평가 · 시민사회 주장 (참고)" meta="2026-12-25 확인">
+        <Accordion title="참고 — 정부·용역기관은 이렇게 밝혔다" meta="확인·대조용">
           <div className="op-list">
             <div className="op-row">
               <span>국토부 2023 전략환경영향평가 조류충돌 위험도(TPDS)</span>
@@ -263,15 +291,11 @@ export function RightPanel(props: Props) {
             </div>
           </div>
           <p className="footnote">
-            국토부 2023년 전략환경영향평가 본안은 예정지 반경 13km에서 조류 140여 종·약 5만 6천 마리를 확인하고 연간 피해 조류충돌(TPDS)을
-            4.61~14.32건으로 추산했습니다(제주공항 1.72건의 2.7~8.3배, KBS 2023-03-09). TPDS는 ‘연간 피해를 준 충돌 건수’라서 이 앱의
-            ‘이착륙 1만 회당 보고 건수’와 정의가 달라 직접 비교할 수 없습니다. 국립생물자원관은 2026-11-11 전국 겨울철새 서식지 100곳 중
-            ‘제주해안 동측’을 1위로 평가했습니다(한겨레 2026-11-11). 제주공항 180건은 한국공항공사 자료(KBS 2026-09-29)입니다.
-          </p>
-          <p className="footnote">
-            <b>시민사회 주장:</b> 제주제2공항강행저지비상도민회의는 2021년 보완 보고서(재보완서·제주공항 최대 20배·무안공항 최대 568배)보다 2023년
-            본안(최대 8.3배·229배)에서 위험도를 축소했다고 주장합니다(2026-11-17 논평). 또 2022년 반경 13km를 격자(일정 간격으로 나눈 구역)로 나눈 조사가 겨울철새가 떠난
-            4~6월에만 이뤄졌다고 지적합니다. 이는 정부 자료와 별도로 확인이 필요한 주장입니다.
+            국토부 2023년 전략환경영향평가 최종안(본안)은 예정지 반경 13km에서 조류 140여 종·약 5만 6천 마리를 확인하고 연간 피해
+            조류충돌(TPDS)을 4.61~14.32건으로 추산했습니다(제주공항 1.72건의 2.7~8.3배, KBS 2023-03-09). TPDS는 ‘연간 피해를 준 충돌
+            건수’라서 이 앱의 ‘이착륙 1만 회당 보고 건수’와 정의가 달라 직접 비교할 수 없습니다. 국립생물자원관은 2026-11-11 전국
+            겨울철새 서식지 100곳 중 ‘제주해안 동측’을 1위로 평가했습니다(한겨레 2026-11-11). 제주공항 180건은 한국공항공사
+            자료(KBS 2026-09-29)입니다. 위 비상도민회의 주장과 다른 부분은 이 자료를 대조용으로 함께 보세요.
           </p>
         </Accordion>
 

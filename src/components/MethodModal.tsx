@@ -1,6 +1,14 @@
 import { useEffect } from 'react';
 import { ICAO_NOTES } from '../data/birds';
-import { CIVIC_RETRIEVED, CIVIC_SOURCES, type CivicTopic } from '../data/civicSources';
+import {
+  CIVIC_CLAIMS,
+  CIVIC_RETRIEVED,
+  CIVIC_SOURCES,
+  PRIORITY_DESC,
+  PRIORITY_LABEL,
+  claimSources,
+  type CivicPriority,
+} from '../data/civicSources';
 import { GEO, HORIZONTAL_SURFACE_M, OREUMS, SITE, SOURCES } from '../data/site';
 
 interface Props {
@@ -36,9 +44,40 @@ export function MethodModal({ onClose }: Props) {
         </div>
 
         <div className="modal-body">
+          <div className="callout">
+            <b>먼저 볼 것 — 비상도민회의 주장 (이 시뮬레이션의 중심)</b>
+            <p style={{ margin: '6px 0' }}>
+              이 앱은 제주제2공항강행저지비상도민회의(비상도민회의)가 발표한 문제 제기와 주장을 중심 서사로 삼습니다. 아래는 확인된
+              출처가 있는 주장만 모은 것이며, 사실로 단정하지 않고 “주장”이라고 표시합니다. 정부·용역기관 자료는 이 주장을 확인·대조하거나
+              비상도민회의 자료가 다루지 않은 데이터를 채우는 참고로 뒤에 둡니다.
+            </p>
+            <ol className="sources">
+              {CIVIC_CLAIMS.map((c) => (
+                <li key={c.id}>
+                  <b>[비상도민회의 주장 · {c.topic}] {c.claim}</b>
+                  <span>{c.detail}</span>
+                  {c.comparison && <span><b>참고(정부·용역기관):</b> {c.comparison}</span>}
+                  <span>
+                    근거:{' '}
+                    {claimSources(c).map((s, i) => (
+                      <span key={s.id}>
+                        {i > 0 && ' / '}
+                        {s.publisher} «{s.title}» ({s.date}){' '}
+                        <a href={s.url} target="_blank" rel="noreferrer noopener">
+                          {s.url}
+                        </a>
+                      </span>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+
           <div className="method-easy">
             <b>쉬운 말로 먼저 보기</b>
             <ul>
+              <li><b>비상도민회의 주장</b>: 정부가 조류충돌 위험을 낮추려고 평가를 축소했다고 주장합니다(위 “먼저 볼 것” 참고). 이 앱은 그 주장이 얼마나 큰 차이를 만드는지 숫자로 비교해 보여 줍니다.</li>
               <li><b>오름 깎기</b>: 활주로 주변에는 “이 높이보다 높으면 안 된다”는 선(높이 제한, OLS)이 있습니다. 그 선을 넘는 오름 꼭대기를 깎는 양을 계산합니다. 깎는 양은 실측 지형과 단순화한 높이 한계로 계산한 값이고, 실제 공사 설계와는 다릅니다.</li>
               <li><b>새 충돌 위험</b>: GBIF에 올라온 “어디서 어떤 새를 봤다”는 기록으로 계절·위치별 분포를 만들고, 여기에 새가 나는 높이·마릿수·충돌 범위·시간대별 활동 가정을 곱해 예상 충돌 수(추정)를 구합니다. 전체 숫자는 제주공항에 보고된 충돌 비율(0.013%)에 맞췄습니다.</li>
               <li><b>숨골·침수</b>: 공항을 지으면 부지 안 숨골과 온평천이 막힌다고 가정하고, 내린 비가 땅 위로 흘러 낮은 곳 3곳에 고인다고 단순하게 계산합니다. 실제 물 흐름을 예측한 것이 아닙니다.</li>
@@ -47,15 +86,20 @@ export function MethodModal({ onClose }: Props) {
             </ul>
           </div>
           <div className="callout">
-            <b>먼저 읽어주세요.</b> 이 도구는 제주 제2공항의 영향을 <b>탐색·소통하기 위한 프로토타입</b>입니다. <b>제주 전도
-            모형</b>과 <b>상세 모드</b>의 지형은 SRTM 30m 실측 고도를, 오름·마을·랜드마크 좌표는 OpenStreetMap을 사용하지만,{' '}
+            <b>먼저 읽어주세요.</b> 이 도구는 제주 제2공항의 영향을 <b>탐색·소통하기 위한 프로토타입</b>입니다. 비상도민회의의 주장을
+            중심에 두고, 정부·용역기관 자료는 확인·대조와 빠진 데이터를 채우는 참고로 씁니다. <b>제주 전도 모형</b>과{' '}
+            <b>상세 모드</b>의 지형은 SRTM 30m 실측 고도를, 오름·마을·랜드마크 좌표는 OpenStreetMap을 사용하지만,{' '}
             <b>활주로 기준점(ARP) 위치는 공개 보도로 역산한 추정값</b>이고 높이 한계(OLS)·비행경로·새 마릿수·나는 높이·숨골 위치와 물높이
-            모델은 가정입니다. 실제 공항 설계 도면, 조류 조사 자료, 물 흐름 조사가 아니며,
-            특정 입장을 지지하거나 정책적 결론을 내리기 위한 예측 도구가 아닙니다. 절대값보다 <b>시나리오 간 상대 비교</b>와{' '}
-            <b>가정을 바꿨을 때 결과가 어떻게 달라지는지</b>를 읽는 데 쓰세요.
+            모델은 가정입니다. 실제 공항 설계 도면, 조류 조사 자료, 물 흐름 조사가 아니며, 특정 입장을 지지하거나 정책적 결론을 내리기
+            위한 예측 도구가 아닙니다. 절대값보다 <b>시나리오 간 상대 비교</b>와 <b>가정을 바꿨을 때 결과가 어떻게 달라지는지</b>를 읽는
+            데 쓰세요.
           </div>
 
-          <h3>1. 무엇을 실제 공개 데이터로 썼나</h3>
+          <h3>1. 참고 — 정부·용역기관 공개 자료와 시뮬레이션에 채운 데이터</h3>
+          <p className="modal-foot" style={{ marginTop: 0 }}>
+            아래 표는 비상도민회의 자료가 다루지 않은 데이터(지형·좌표·GBIF 관측·토지피복·제주공항 통계 등)와, 비상도민회의 주장을
+            확인·대조하기 위한 정부·용역기관 공개 자료입니다. 비상도민회의 주장 자체는 위 “먼저 볼 것”에 있습니다.
+          </p>
           <table className="doc-table">
             <thead>
               <tr>
@@ -181,22 +225,19 @@ export function MethodModal({ onClose }: Props) {
           </table>
 
           <div className="callout">
-            <b>시민사회·정부 자료 대조 (2026-12-25 확인).</b> 이 앱의 문구는 제주제2공항강행저지비상도민회의(비상도민회의)가
-            공개한 누리집·논평·성명·소식지와 환경부·국토교통부·국립생물자원관 자료, 언론 보도를 대조해 보완했습니다. 아래는
-            앱의 계산값과 별개로 확인된 사실과 주장입니다.
+            <b>참고 — 정부·용역기관은 이렇게 밝혔다 (확인·대조용, 2026-12-25).</b> 아래는 비상도민회의 주장과 다른 수치이거나 이를
+            확인·대조하기 위한 정부·용역기관 자료입니다. 앱의 중심 내용은 위 “먼저 볼 것”의 비상도민회의 주장입니다.
             <ul>
               <li>
-                <b>숨골 수:</b> 전략환경영향평가 초안 8곳(2019) → 주민·환경단체 한 달 조사 69곳(2019-08-20, 기존 8곳 외 61곳
-                추가) → 국토부 전략환경영향평가서 153곳(2023-03-31 KBS, 인공 114·자연 39, 보존가치가 높다고 본 곳 21곳) →
-                KBS 2023-04 &ldquo;150여 곳&rdquo;. 비상도민회의는 주민과 2년 동안 세 차례 조사해 185곳을 찾았다고 주장합니다(2023-04-13
-                브리핑, 헤드라인제주).
+                <b>숨골 수(정부 평가서 기준):</b> 전략환경영향평가 초안 8곳(2019) → 주민·환경단체 한 달 조사 69곳(2019-08-20,
+                기존 8곳 외 61곳 추가) → 국토부 전략환경영향평가서 153곳(2023-03-31 KBS, 인공 114·자연 39, 보존가치가 높다고 본 곳
+                21곳) → KBS 2023-04 &ldquo;150여 곳&rdquo;. 비상도민회의는 이보다 많은 185곳을 확인했다고 주장합니다(2023-04-13 브리핑).
               </li>
               <li>
-                <b>새 충돌:</b> 국토부 2023년 전략환경영향평가 최종안(본안)은 연간 피해 조류충돌(TPDS)을 4.61~14.32건으로 추산했습니다(제주공항
-                1.72건의 2.7~8.3배, KBS 2023-03-09·비상도민회의 2026-11-17 논평 인용). 이는 앱의 &ldquo;이착륙 1만 회당 보고
-                건수&rdquo;와 정의가 달라 직접 비교할 수 없습니다. 국립생물자원관은 2026-11-11 &lsquo;제주해안 동측&rsquo;을 전국 겨울철새
-                서식지 100곳 중 1위(0.798점)로 평가했습니다(한겨레 2026-11-11 보도). 비상도민회의는 2021년 보완 보고서(재보완서)보다 위험도가
-                축소됐다고 주장합니다.
+                <b>새 충돌(정부 평가서 기준):</b> 국토부 2023년 전략환경영향평가 최종안(본안)은 연간 피해 조류충돌(TPDS)을 4.61~14.32건으로
+                추산했습니다(제주공항 1.72건의 2.7~8.3배, KBS 2023-03-09). 이는 앱의 &ldquo;이착륙 1만 회당 보고 건수&rdquo;와 정의가
+                달라 직접 비교할 수 없습니다. 국립생물자원관은 2026-11-11 &lsquo;제주해안 동측&rsquo;을 전국 겨울철새 서식지 100곳 중
+                1위(0.798점)로 평가했습니다(한겨레 2026-11-11 보도). 비상도민회의는 2021년 보완 보고서보다 위험도가 축소됐다고 주장합니다.
               </li>
               <li>
                 <b>평가 절차:</b> 환경부는 2021-07-20 전략환경영향평가를 반려했다가 2023-03-06 조건을 붙인 협의(조건부 협의)를 했습니다. 본 환경영향평가
@@ -388,20 +429,24 @@ export function MethodModal({ onClose }: Props) {
             ))}
           </ol>
 
-          <h4>시민사회·정부·언론 원문 자료 ({CIVIC_RETRIEVED} 확인)</h4>
+          <h4>자료 우선순위별 원문 목록 ({CIVIC_RETRIEVED} 확인)</h4>
           <p className="modal-foot" style={{ marginTop: 0 }}>
-            제주제2공항강행저지비상도민회의 누리집·논평·성명·소식지, 환경부·국토교통부·국립생물자원관 자료, 언론 보도를 주제별로
-            정리했습니다. 각 항목의 설명에서 &lsquo;시민사회 주장&rsquo;과 &lsquo;정부·공공 공개&rsquo;를 구분했습니다. 자세한 대조표는
-            저장소의 <code>CIVIC_SOURCES.md</code>에 있습니다.
+            <b>1순위</b>: 비상도민회의가 직접 생산·발표한 자료(중심). <b>2순위</b>: 정부·용역기관 자료(확인·대조 또는 빠진 데이터 보완).
+            <b>3순위</b>: 언론 보조 자료. 자세한 대조표는 저장소의 <code>CIVIC_SOURCES.md</code>에 있습니다.
+            {([1, 2, 3] as CivicPriority[]).map((p) => (
+              <span key={p} style={{ display: 'block', marginTop: 4 }}>
+                <b>{PRIORITY_LABEL[p]}</b> — {PRIORITY_DESC[p]}
+              </span>
+            ))}
           </p>
-          {(['새 충돌', '오름 절취', '숨골·침수', '현황·공통'] as CivicTopic[]).map((topic) => (
-            <div key={topic}>
-              <h5 style={{ margin: '10px 0 4px' }}>{topic}</h5>
+          {([1, 2, 3] as CivicPriority[]).map((priority) => (
+            <div key={priority}>
+              <h5 style={{ margin: '10px 0 4px' }}>{PRIORITY_LABEL[priority]}</h5>
               <ol className="sources">
-                {CIVIC_SOURCES.filter((s) => s.topic === topic).map((s) => (
+                {CIVIC_SOURCES.filter((s) => s.priority === priority).map((s) => (
                   <li key={s.id}>
                     <b>
-                      [{s.type}] {s.publisher} ({s.date}) «{s.title}»
+                      [{s.type} · {s.topic}] {s.publisher} ({s.date}) «{s.title}»
                     </b>
                     <span>{s.note}</span>
                     <a href={s.url} target="_blank" rel="noreferrer noopener">
