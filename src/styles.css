@@ -51,6 +51,8 @@ button:focus-visible,
   position: relative;
   width: 100vw;
   height: 100vh;
+  /* 모바일 브라우저 주소창·하단 바가 접혔다 펴져도 하단 조작부가 잘리지 않도록 동적 뷰포트를 우선한다 */
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -5894,5 +5896,157 @@ details.fold[open] > summary {
   }
   .drag-hint .dh-touch {
     display: inline;
+  }
+}
+
+/* ═══════════════════ v0.21: 모바일 안전 영역 · 터치 크기 · 접근성 ═══════════════════ */
+
+/* 포커스 표시: 버튼 외에 링크·입력·탭·역할 버튼 등에도 명확한 포커스 링을 준다 */
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='tab']:focus-visible,
+[role='button']:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.slider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.welcome-btn:focus-visible {
+  outline-offset: 2px;
+}
+
+/* 웰컴 모달: 아주 낮은 화면에서도 내용이 잘리지 않도록 스크롤을 허용한다 */
+.welcome-card {
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 640px) {
+  /* 하단 안전 영역(iOS 홈 인디케이터 등)만큼 하단 바·타임라인·시트를 띄운다 */
+  .mobile-bar {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .timeline {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+  .panel,
+  .drawer-open-left .panel-left,
+  .drawer-open-right .panel-right,
+  .mobile-sheet {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+  .info-drawer {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .explain-body {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 터치 목표 크기 확보(약 40px 이상). 가로 폭은 기존 320px 배치를 유지한다 */
+  .mode-switch button {
+    min-height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .topic-bar {
+    height: auto;
+    min-height: 46px;
+  }
+  .topic-btn {
+    min-height: 40px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .tl-stepper button {
+    width: 40px;
+    height: 40px;
+  }
+  .sheet-close {
+    min-height: 40px;
+    padding: 8px 13px;
+  }
+  .explain-tab {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .acc-head {
+    min-height: 40px;
+  }
+  .foot-actions .link-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 2px;
+  }
+  /* 패널의 슬라이더: 보이는 트랙(4px)과 위치는 그대로 두고 손가락이 닿는 높이만 28px 로 넓힌다 */
+  .panel .slider {
+    height: 28px;
+    margin-top: -6px;
+    margin-bottom: -8px;
+    border-radius: 0;
+    background: linear-gradient(rgba(148, 163, 184, 0.25), rgba(148, 163, 184, 0.25)) center / 100% 4px no-repeat;
+  }
+  .welcome-card .welcome-btn {
+    min-height: 44px;
+  }
+  .welcome-card {
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 드래그 안내: 320px 폭에서도 한 줄로 들어가고 주제 바와 겹치지 않게 */
+  .drag-hint {
+    top: 160px;
+    max-width: calc(100vw - 16px);
+  }
+  .drag-hint .dh-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* 모션 줄이기 설정: 전환·등장 애니메이션을 사실상 끄고, 반복 맥박·흔들림은 정지 상태로 둔다 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  .welcome-card,
+  .drag-hint,
+  .drag-hint .dh-mouse,
+  .info-drawer,
+  .explain-drawer,
+  .tour-bubble,
+  .risk-level-pulse,
+  .label-flood,
+  .flood-hero.is-flood .flood-status i,
+  .map-hint .mh-ring,
+  .map-hint .mh-ripple,
+  .ml-ring::after,
+  .ml-buried::before,
+  .flood-bar-fill,
+  .flood-bar-wave {
+    animation: none !important;
   }
 }

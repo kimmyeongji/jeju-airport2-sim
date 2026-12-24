@@ -59,7 +59,7 @@ export function ExplainDrawer({ open, topic, columns, snapshot, onClose, onStart
   return (
     <>
       <div className="explain-scrim" onClick={onClose} />
-      <aside className="explain-drawer" role="dialog" aria-label="해설 · 근거">
+      <aside className="explain-drawer" role="dialog" aria-modal="true" aria-label="해설 · 근거">
         <div className="explain-head">
           <div>
             <b>해설 · 근거</b>
