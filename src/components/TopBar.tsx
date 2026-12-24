@@ -3,6 +3,8 @@ import type { ViewPreset } from '../scene/SimulationScene';
 
 export type AppMode = 'island' | 'detail';
 export type Topic = 'oreum' | 'birds' | 'flood';
+/** '링크 복사' 칩의 짧은 피드백 상태 */
+export type CopyLinkState = 'idle' | 'copied' | 'failed';
 
 export const TOPIC_SHORT: Record<Topic, string> = { oreum: '오름 절취', birds: '버드스트라이크', flood: '숨골·침수' };
 
@@ -70,6 +72,14 @@ interface Props {
   onToggleRight: () => void;
   islandFocus: string;
   onIslandFocus: (id: string) => void;
+  /** 시점 초기화 — 상세: 현재 주제 기본 시점 / 전도: 전체 시점 */
+  onResetView: () => void;
+  /** 현재 상태가 담긴 주소를 클립보드로 복사 */
+  onCopyLink: () => void;
+  copyState: CopyLinkState;
+  /** 키보드 단축키 안내 모달 열기 */
+  onOpenShortcuts: () => void;
+  shortcutsOpen: boolean;
 }
 
 export function TopBar({
@@ -88,6 +98,11 @@ export function TopBar({
   onToggleRight,
   islandFocus,
   onIslandFocus,
+  onResetView,
+  onCopyLink,
+  copyState,
+  onOpenShortcuts,
+  shortcutsOpen,
 }: Props) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const detailViews = detailViewsFor(topic);
@@ -166,6 +181,42 @@ export function TopBar({
             </button>
           </>
         )}
+        <span className="nav-sep" />
+        <button
+          type="button"
+          className="chip chip-reset"
+          onClick={onResetView}
+          title={
+            mode === 'island'
+              ? '지금 보는 방향을 제주 전도 전체 모습으로 되돌립니다 (단축키 R)'
+              : '지금 보는 방향을 이 주제의 처음 시점으로 되돌립니다 (단축키 R)'
+          }
+        >
+          ↺ 시점 초기화
+        </button>
+        <button
+          type="button"
+          className={`chip chip-share ${copyState === 'copied' ? 'copied' : copyState === 'failed' ? 'failed' : ''}`}
+          onClick={onCopyLink}
+          title={
+            copyState === 'failed'
+              ? '복사를 하지 못했어요. 한 번 더 눌러 주세요.'
+              : '지금 화면과 설정을 그대로 담은 링크를 복사합니다'
+          }
+        >
+          <span aria-live="polite">{copyState === 'copied' ? '✓ 복사됨' : copyState === 'failed' ? '복사 실패' : '링크 복사'}</span>
+        </button>
+        <button
+          type="button"
+          className={`chip chip-help ${shortcutsOpen ? 'active' : ''}`}
+          onClick={onOpenShortcuts}
+          aria-haspopup="dialog"
+          aria-expanded={shortcutsOpen}
+          aria-label="키보드 단축키 안내 보기"
+          title="키보드 단축키 안내 보기 (?)"
+        >
+          ?
+        </button>
         <button
           className="chip chip-info chip-method"
           onClick={onOpenMethod}

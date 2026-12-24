@@ -536,6 +536,46 @@ export class IslandScene {
     };
   }
 
+  /** 시점 초기화 — 제주 전도 전체가 보이는 처음 시점으로 되돌린다 */
+  resetView() {
+    this.focus('overview');
+  }
+
+  /**
+   * 지도 위 +/− 버튼용 확대·축소.
+   * 바라보는 중심(controls.target)은 그대로 두고 카메라만 시선 방향으로 factor배 움직인다.
+   * factor < 1 이면 확대(가까이), factor > 1 이면 축소(멀리). 거리는 OrbitControls의 최소·최대 거리 안에서만 바뀐다.
+   */
+  zoomBy(factor: number) {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    const target = this.controls.target.clone();
+    const offset = this.camera.position.clone().sub(target);
+    const dist = offset.length();
+    if (dist < 1e-4) return;
+    const next = Math.min(this.controls.maxDistance, Math.max(this.controls.minDistance, dist * factor));
+    if (Math.abs(next - dist) < 1e-4) return; // 이미 한계 거리
+    const toPos = offset.multiplyScalar(next / dist).add(target);
+    // 짧게 이어서 움직여 버튼을 연달아 눌러도 장면이 튀지 않게 한다
+    this.camAnim = {
+      fromPos: this.camera.position.clone(),
+      toPos,
+      fromTarget: target.clone(),
+      toTarget: target,
+      start: performance.now(),
+      dur: 260,
+    };
+  }
+
+  /** 확대 버튼 — 조금 더 가까이 */
+  zoomIn() {
+    this.zoomBy(0.78);
+  }
+
+  /** 축소 버튼 — 조금 더 멀리 */
+  zoomOut() {
+    this.zoomBy(1 / 0.78);
+  }
+
   private onPointerDown = (e: PointerEvent) => {
     this.downPos = { x: e.clientX, y: e.clientY };
   };

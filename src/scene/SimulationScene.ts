@@ -1918,6 +1918,42 @@ export class SimulationScene {
     this.flyTo(pos, target, 1100);
   }
 
+  /**
+   * 시점 초기화 — 사용자가 드래그·줌·오름 포커스로 옮긴 카메라를 지정한 프리셋(보통 현재 주제의 기본 시점)으로 되돌린다.
+   * setView와 같은 비행 애니메이션을 쓰되 의미를 분명히 하려고 별도 메서드로 노출한다.
+   */
+  resetView(preset: ViewPreset) {
+    this.setView(preset);
+  }
+
+  /**
+   * 지도 위 +/− 버튼용 확대·축소.
+   * 바라보는 중심(controls.target)은 그대로 두고 카메라만 시선 방향으로 factor배 움직인다.
+   * factor < 1 이면 확대(가까이), factor > 1 이면 축소(멀리). 거리는 OrbitControls의 최소·최대 거리 안에서만 바뀐다.
+   */
+  zoomBy(factor: number) {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    const target = this.controls.target.clone();
+    const offset = this.camera.position.clone().sub(target);
+    const dist = offset.length();
+    if (dist < 1e-4) return;
+    const next = Math.min(this.controls.maxDistance, Math.max(this.controls.minDistance, dist * factor));
+    if (Math.abs(next - dist) < 1e-4) return; // 이미 한계 거리
+    const toPos = offset.multiplyScalar(next / dist).add(target);
+    // 짧게 이어서 움직여 버튼을 연달아 눌러도 장면이 튀지 않게 한다
+    this.flyTo(toPos, target, 260);
+  }
+
+  /** 확대 버튼 — 조금 더 가까이 */
+  zoomIn() {
+    this.zoomBy(0.78);
+  }
+
+  /** 축소 버튼 — 조금 더 멀리 */
+  zoomOut() {
+    this.zoomBy(1 / 0.78);
+  }
+
   focusOreum(id: string) {
     const st = this.state?.scenario.stats.find((s) => s.id === id);
     const o = OREUMS.find((x) => x.id === id);
