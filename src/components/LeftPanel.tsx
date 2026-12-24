@@ -194,7 +194,9 @@ export function LeftPanel({
                 <b>{olsClearNames.join(', ')}</b>은 단순화한 높이 한계보다 낮아 제외된다.{' '}
               </>
             )}
-            실측 지형 높이와 보도된 깎기 깊이 40~100m를 나란히 비교합니다.
+            실측 지형 높이와 보도된 깎기 깊이 40~100m를 나란히 비교합니다. 참고(정부 수주 용역기관)로 KDI 예비타당성조사 요약보고서의
+            장애물 검토를 바탕으로 한 가정 시나리오이며, 비상도민회의는 이런 절취 전제와 부실한 생태·동굴 조사를 비판하며 사업 전면
+            재검토·백지화를 요구합니다. 국토교통부는 2024년 기본계획에서 제한표면을 침투하는 27개 지형을 모두 존치한다고 밝혔습니다.
           </p>
           <div className="scenario-stats">
             <span>
@@ -224,7 +226,7 @@ export function LeftPanel({
           <button
             className={`quick-btn ${isNoDaesusan ? 'active' : ''}`}
             onClick={onPresetNoDaesusan}
-            title="2025년 환경영향평가 협의회에서 용역진이 대수산봉을 절취하지 않겠다고 답한 보도를 반영한 시나리오"
+            title="2025-06-19 환경영향평가 협의회에서 용역진이 대수산봉을 절취하지 않겠다고 답한 보도(KBS)를 반영한 시나리오"
           >
             대수산봉만 제외 (9곳)
           </button>
@@ -248,7 +250,7 @@ export function LeftPanel({
             </b>
           </div>
           <div>
-            <span>높이 제한 초과</span>
+            <span>제한 높이를 넘는 오름</span>
             <b className={scenario.obstacleCount ? 'amber' : 'green'}>
               {scenario.obstacleCount}
               <small>곳</small>
@@ -282,7 +284,7 @@ export function LeftPanel({
             </button>
           </div>
           <div className="rain-row">
-            <span>강우량</span>
+            <span title="한 번에 내리는 비의 총량(시간당 세기가 아님)">내리는 비(총량)</span>
             <input
               className="slider"
               type="range"
@@ -410,7 +412,15 @@ export function LeftPanel({
       </details>
 
       <div className="panel-foot compact">
-        <p>실측 지형과 공개 지도 좌표를 바탕으로 한 프로토타입입니다. 활주로 위치·높이 한계(OLS)·비행 경로·새 분포·물 높이는 추정 또는 가정이며, 정확한 예측보다 조건별 비교용입니다.</p>
+        <p>
+          <b>지도 조작:</b> 컴퓨터에서는 마우스 왼쪽 버튼을 누른 채 끌어 돌리고, 휠을 굴려 확대·축소합니다. 휴대폰에서는 손가락 한 개로 끌어 돌리고, 두 손가락을
+          벌리거나 오므려 확대·축소합니다. 화면의 +/− 버튼과 ‘처음 시점으로’ 버튼도 쓸 수 있습니다.
+        </p>
+        <p>
+          이 앱은 <b>비상도민회의가 공개한 문제 제기와 주장을 중심</b>에 두고, 정부·용역기관 자료는 확인·대조나 빠진 데이터를 채우는
+          참고로 씁니다. 실측 지형과 공개 지도 좌표를 바탕으로 한 프로토타입이며, 활주로 위치·높이 한계(OLS)·비행 경로·새 분포·물 높이는
+          추정 또는 가정이라 정확한 예측보다 조건별 비교용입니다.
+        </p>
       </div>
     </aside>
   );

@@ -6,6 +6,7 @@ import { OREUMS, type PresetKey } from '../data/site';
 import { BIRD_SPECIES, HABITAT_SITES, MIGRATION_SEASONS, migrationOf, migrationSeasonOf } from '../data/birds';
 import { GBIF_OBS } from '../data/birdObservations';
 import { BIRD_SPATIAL } from '../data/birdSpatial';
+import { CIVIC_CLAIMS, claimSources } from '../data/civicSources';
 import { formatVolume, type ScenarioResult } from '../sim/scenario';
 import { PanelTabs } from './TopicBar';
 import type { Topic } from './TopBar';
@@ -147,7 +148,7 @@ export function RightPanel(props: Props) {
             <div className="risk-unit">이착륙 1만 회당 예상 충돌 건수 · {MONTHS[monthIdx]} {fmtHour(hour)} 기준</div>
           </div>
           <div className="risk-ci">
-            <span title="같은 조건으로 4만 번 반복했을 때 결과가 들어갈 법한 90% 범위입니다. 우연히 달라지는 정도만 반영합니다.">90% 예상 범위 · 4만 회 반복 기준</span>
+            <span title="같은 조건으로 4만 번 반복했을 때 결과가 들어갈 법한 90% 범위입니다. 우연히 달라지는 정도만 반영하며, 가정이 틀릴 위험은 담지 않습니다.">90% 예상 범위 · 4만 회 반복 기준</span>
             <b>
               {risk.lowPer10k.toFixed(1)} – {risk.highPer10k.toFixed(1)}
             </b>
@@ -188,12 +189,39 @@ export function RightPanel(props: Props) {
         </div>
         <p className="risk-driver">
           현재 가장 큰 요인은 <b>{risk.bySpecies[0].name}({Math.round(risk.bySpecies[0].share * 100)}%)</b>와{' '}
-          <b>{risk.byOp[0].label}</b>입니다. 제주공항에 보고된 비율(1만 회당 약 1.3건)을 기준으로 맞췄는데, 보고되지 않은 충돌은 빠져 있어 실제 위험이
-          이보다 낮다고 단정할 수 없습니다.
+          <b>{risk.byOp[0].label}</b>입니다. 비상도민회의는 정부 평가가 2021년보다 조류충돌 위험도를 낮췄다고 주장합니다(아래 ‘비상도민회의
+          주장’에 근거·원문 링크). 이 모델은 그 주장을 확인하기 위한 비교 도구로, 제주공항에 보고된 비율(1만 회당 약 1.3건)을 기준으로
+          맞췄는데 보고되지 않은 충돌은 빠져 있어 실제 위험이 이보다 낮다고 단정할 수 없습니다.
         </p>
         <p className="footnote">
           숫자는 가정에 따라 달라지지만, <b>어느 계절·구간·새 종류에서 위험이 커지는지</b>와 시나리오별 차이를 읽는 데 써 주세요.
         </p>
+
+        <Accordion title="비상도민회의 주장 (핵심)" meta="1순위 · 2026-12-25 확인" defaultOpen>
+          <ul className="explain-list" style={{ margin: 0, paddingLeft: 18 }}>
+            {CIVIC_CLAIMS.filter((c) => c.topic === '새 충돌').map((c) => {
+              const src = claimSources(c);
+              return (
+                <li key={c.id} style={{ marginBottom: 8 }}>
+                  <b>{c.claim}</b> — {c.detail}{' '}
+                  <span style={{ opacity: 0.85 }}>
+                    (비상도민회의 주장 · 근거:{' '}
+                    {src.map((s, i) => (
+                      <span key={s.id}>
+                        {i > 0 && ', '}
+                        {s.publisher} {s.date}{' '}
+                        <a href={s.url} target="_blank" rel="noreferrer noopener">
+                          원문
+                        </a>
+                      </span>
+                    ))}
+                    )
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Accordion>
 
         <Accordion title="운항 구간별 기여" meta="접근·출발 4개 구간">
           <div className="op-list">
@@ -239,7 +267,35 @@ export function RightPanel(props: Props) {
             {BIRD_SPATIAL.recordsUsed.toLocaleString()}건(2010–2026년, 24×24km)을 썼습니다. 기록 1건을 0.25km 칸에 놓고 주변 1km까지 부드럽게 퍼지게 합산한 뒤,
             “평균적인 칸 = 1”이 되도록 맞춰 위치별 위험 정도를 계산했습니다. 2010–2022년 기록으로 만든 지도를 2023–2026년 기록으로 시험했을 때, 실제 기록이 있는 칸의 값이 평균 칸보다 12.3–21.5배 높았습니다.
             반면 예전에 가정으로 잡았던 위치들은 실제 기록의 29.9–44.1%만 담고 있었습니다. 다만 관측 기록 수는 새의 마릿수가 아니고, 사람들이 많이 찾는 해안·마을에 치우칩니다.
-            비행 고도·마릿수·몸집에 따른 충돌 범위·시간대별 활동은 여전히 가정입니다. 전체 숫자는 제주공항에 보고된 조류충돌 비율 0.013%(이착륙 1만 번당 약 1.3건)에 맞췄는데, 보고되지 않은 사고가 있을 수 있고 기존 공항의 퇴치 활동 환경에서 나온 값입니다.
+            비행 고도·마릿수·몸집에 따른 충돌 범위·시간대별 활동은 여전히 가정입니다. 전체 숫자는 제주공항에 보고된 조류충돌 비율 0.013%(2019~2024.8월 119건/92만6,699편, 이착륙 1만 번당 약 1.3건; 경향신문·서울경제 2024-12-29)에 맞췄는데, 보고되지 않은 사고가 있을 수 있고 기존 공항의 퇴치 활동 환경에서 나온 값입니다. 같은 자료를 0.0113%로 보도한 기사도 있습니다(한겨레 2024-12-29).
+          </p>
+        </Accordion>
+
+        <Accordion title="참고 — 정부·용역기관은 이렇게 밝혔다" meta="확인·대조용">
+          <div className="op-list">
+            <div className="op-row">
+              <span>국토부 2023 전략환경영향평가 조류충돌 위험도(TPDS)</span>
+              <b>4.61~14.32건/년</b>
+            </div>
+            <div className="op-row">
+              <span>같은 평가의 제주공항 대비</span>
+              <b>2.7~8.3배</b>
+            </div>
+            <div className="op-row">
+              <span>제주공항 2022~2026.6월 충돌 건수</span>
+              <b>180건 (전국 1,126건의 16%)</b>
+            </div>
+            <div className="op-row">
+              <span>국립생물자원관 겨울철새 서식지 평가</span>
+              <b>‘제주해안 동측’ 1위(0.798점)</b>
+            </div>
+          </div>
+          <p className="footnote">
+            국토부 2023년 전략환경영향평가 최종안(본안)은 예정지 반경 13km에서 조류 140여 종·약 5만 6천 마리를 확인하고 연간 피해
+            조류충돌(TPDS)을 4.61~14.32건으로 추산했습니다(제주공항 1.72건의 2.7~8.3배, KBS 2023-03-09). TPDS는 ‘연간 피해를 준 충돌
+            건수’라서 이 앱의 ‘이착륙 1만 회당 보고 건수’와 정의가 달라 직접 비교할 수 없습니다. 국립생물자원관은 2026-11-11 전국
+            겨울철새 서식지 100곳 중 ‘제주해안 동측’을 1위로 평가했습니다(한겨레 2026-11-11). 제주공항 180건은 한국공항공사
+            자료(KBS 2026-09-29)입니다. 위 비상도민회의 주장과 다른 부분은 이 자료를 대조용으로 함께 보세요.
           </p>
         </Accordion>
 

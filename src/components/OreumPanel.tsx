@@ -67,10 +67,10 @@ export function OreumPanel({
           </div>
           <div className="oreum-hero-side">
             <span>
-              총 절취 <b>{formatVolume(scenario.totalCutM3)}</b>
+              총 깎는 양 <b>{formatVolume(scenario.totalCutM3)}</b>
             </span>
             <span>
-              성토 <b>{formatVolume(scenario.totalFillM3)}</b>
+              메우는 흙 <b>{formatVolume(scenario.totalFillM3)}</b>
             </span>
             <span>
               최대 깊이 <b>{Math.round(maxDepth)}m</b>
@@ -87,21 +87,21 @@ export function OreumPanel({
             </b>
           </div>
           <div>
-            <span>높이 제한 초과</span>
+            <span>제한 높이를 넘는 오름</span>
             <b className={scenario.obstacleCount ? 'amber' : 'green'}>
               {scenario.obstacleCount}
               <small>곳</small>
             </b>
           </div>
           <div>
-            <span>높이 제한 초과 면적</span>
+            <span>제한 초과 면적(전체)</span>
             <b>
               {scenario.violationAreaKm2.toFixed(2)}
               <small>㎢</small>
             </b>
           </div>
           <div>
-            <span>다른 산지 초과</span>
+            <span>이름 없는 산지 몫</span>
             <b>
               {scenario.otherViolationAreaKm2.toFixed(2)}
               <small>㎢</small>
@@ -109,8 +109,21 @@ export function OreumPanel({
           </div>
         </div>
         <p className="footnote">
-          KDI 방식은 검토한 오름 10곳 중 단순화한 높이 제한(OLS)을 넘는 9곳을 깎고, <b>은월봉</b>은 그보다 낮아 영향이 없는 것으로 계산됩니다. 깎는 양과 깊이는
-          실측 지형(SRTM)과 단순화한 높이 제한(수평 99m·반경 4km 등)을 기준으로 한 <b>모델 계산값</b>이며 실제 공사 설계와 다릅니다.
+          <b>비상도민회의 주장(핵심):</b> 오름 절취를 전제로 한 예타·기본계획 검토와 조류·숨골·동굴·과수원 조사가 부실하다며 사업 전면
+          재검토·백지화를 요구해 왔습니다(2023-04-13, 2025-09-30, 2026-05-13, 2026-11-17). 활주로에서 250m 떨어진 거대한 동굴과 육상
+          양식장·감귤 과수원 조사가 빠졌다고 주장합니다(2026-05-13). 오름별 절취 체적·깊이에 대한 비상도민회의 자체 산정 수치는 확인되지
+          않았습니다.
+        </p>
+        <p className="footnote">
+          <b>이 모델의 계산(가정):</b> ‘KDI 방식’은 검토한 오름 10곳 중 단순화한 높이 제한(OLS: 활주로 주변에서 넘으면 안 되는 높이)을 넘는
+          9곳을 깎고, <b>은월봉</b>은 그보다 낮아 영향이 없는 것으로 계산됩니다. 깎는 양과 깊이는 실측 지형(SRTM)과 단순화한 높이 제한(수평
+          99m·반경 4km 등)을 기준으로 한 <b>모델 계산값</b>이며 실제 공사 설계와 다릅니다.
+        </p>
+        <p className="footnote">
+          <b>참고 — 정부·용역기관은 이렇게 밝혔다(확인·대조용):</b> KDI 예비타당성조사(2016년 12월 완료) 요약보고서의 장애물 검토에서 오름
+          10곳 절취가 거명됐고, 국토교통부는 2017년 실제 절취 계획은 없다고 설명했으며, 2024년 기본계획 공시에서는 제한표면을 침투하는 27개
+          지형을 모두 존치하기로 밝혔습니다(2024-09-10 설명). 2025-06-19 환경영향평가 협의회에서는 용역진이 대수산봉을 절취하지 않겠다고
+          답했다고 보도됐습니다(KBS).
         </p>
       </section>
 
@@ -129,7 +142,7 @@ export function OreumPanel({
               st.status === 'cut'
                 ? { text: `−${Math.round(st.cutDepthM)}m`, cls: 'cut' }
                 : st.status === 'obstacle'
-                  ? { text: `저촉 +${Math.round(st.remainingObstacleM)}m`, cls: 'obstacle' }
+                  ? { text: `초과 +${Math.round(st.remainingObstacleM)}m`, cls: 'obstacle' }
                   : { text: '영향 없음', cls: 'clear' };
             return (
               <div
