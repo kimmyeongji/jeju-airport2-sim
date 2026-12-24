@@ -1178,3 +1178,192 @@
     padding: 8px 4px;
   }
 }
+
+/* ═══════════════ QA 후속 (B-1 ~ B-4 · G-1 · G-3): 모바일 투어 겹침 · 터치 높이 · 320 헤더 ═══════════════ */
+@media (max-width: 640px) {
+  /* B-3: 목적 문장 스트립을 40px 터치 높이로 키우고, 아래 요소들을 그만큼 내려 겹침을 막는다 */
+  .mobile-purpose {
+    top: 62px;
+    min-height: 40px;
+    padding: 4px 8px 4px 9px;
+  }
+
+  .topic-bar {
+    top: 108px;
+  }
+
+  .drag-hint {
+    top: 166px;
+  }
+
+  .drag-hint-island {
+    top: 110px;
+  }
+
+  .hint-tools {
+    top: 166px;
+  }
+
+  .hint-tools-island {
+    top: 110px;
+  }
+
+  /* B-2: '조작 안내' 다시 보기 버튼 터치 높이 40px */
+  .hint-tools .hint-help {
+    min-height: 40px;
+    padding: 8px 13px 8px 9px;
+    font-size: 11.5px;
+  }
+
+  /* B-1: 투어 중에는 말풍선이 안내를 대신하므로 첫 조작 안내/재열기 버튼은 숨기고,
+     지도 조작 버튼(+ − ↺)은 말풍선 바로 위 오른쪽에 가로로, 빠른 버튼(🔗 · ?)은 왼쪽 위에 둔다.
+     말풍선 높이(--tour-h)만큼 조작 버튼을 위로 올려 어떤 단계·뷰포트에서도 겹치지 않게 한다. */
+  .app.tour-active .drag-hint,
+  .app.tour-active .hint-tools {
+    display: none;
+  }
+
+  .app.tour-active .tour-bubble {
+    padding: 9px 11px 10px;
+    border-radius: 14px;
+  }
+
+  .app.tour-active .tour-title {
+    margin-top: 2px;
+    font-size: 13.5px;
+  }
+
+  .app.tour-active .tour-body {
+    margin: 3px 0 7px;
+    font-size: 11px;
+    line-height: 1.52;
+  }
+
+  .app.tour-active .tour-context {
+    margin: -1px 0 7px;
+    padding: 4px 7px;
+    font-size: 10px;
+    line-height: 1.45;
+  }
+
+  .app.tour-active .tour-actions {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .app.tour-active .tour-btn {
+    padding: 6px 9px;
+    font-size: 10.5px;
+  }
+
+  .app.tour-active .map-controls {
+    left: auto;
+    right: 8px;
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--tl-h, 72px) + 8px + var(--tour-h, 260px) + 8px);
+    flex-direction: row;
+    z-index: 43;
+  }
+
+  .app.tour-active .quick-dock {
+    top: 160px;
+    right: auto;
+    left: 8px;
+  }
+}
+
+/* B-4: 320px대에서는 헤더 제목을 조금 줄여 모드 전환 버튼과 겹치지 않게 한다 */
+@media (max-width: 360px) {
+  .topbar {
+    gap: 6px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .brand {
+    gap: 5px;
+  }
+
+  .brand-text h1 {
+    font-size: 12.5px;
+    letter-spacing: -0.025em;
+  }
+}
+
+/* G-1: 정보 시트의 '분석 주제' 목록 (모바일 주제 바에서 숨긴 부제를 여기서 보여 준다) */
+.is-topics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.is-topic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(148, 163, 184, 0.05);
+}
+
+.is-topic-mark {
+  flex: 0 0 22px;
+  height: 22px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  color: #93a6be;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.is-topic-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.is-topic-text b {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: #cbd5e1;
+}
+
+.is-topic-text b em {
+  margin-left: 4px;
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #8195ae;
+}
+
+.is-topic-text small {
+  font-size: 10px;
+  line-height: 1.45;
+  color: #8ea2bb;
+}
+
+.is-topic.active {
+  border-color: rgba(94, 234, 212, 0.4);
+  background: rgba(94, 234, 212, 0.08);
+}
+
+.is-topic.active .is-topic-mark {
+  border-color: rgba(94, 234, 212, 0.6);
+  background: rgba(94, 234, 212, 0.16);
+  color: #99f6e4;
+}
+
+.is-topic.active .is-topic-text b {
+  color: #f1f5f9;
+}
+
+.is-topic.active .is-topic-text b em {
+  color: #99f6e4;
+}

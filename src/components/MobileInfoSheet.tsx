@@ -5,7 +5,8 @@ import { MONTHS } from '../sim/engine';
 import { FingerDragIcon, MouseDragIcon, MouseWheelIcon, PinchIcon, ResetViewIcon, ZoomPmIcon } from './ControlIcons';
 import { FLOOD_LEGEND } from './FloodPanel';
 import { BIRD_LEGEND } from './RightPanel';
-import { ISLAND_BUTTONS, type AppMode, type CopyLinkState, type Topic } from './TopBar';
+import { TOPIC_META, TOPIC_ORDER } from './TopicBar';
+import { ISLAND_BUTTONS, TOPIC_SHORT, type AppMode, type CopyLinkState, type Topic } from './TopBar';
 
 interface Props {
   mode: AppMode;
@@ -193,6 +194,33 @@ export function MobileInfoSheet({
               </button>
             </div>
           </section>
+
+          {/* 분석 주제 캡션·부제 — 모바일 주제 바에서 숨겨진 설명을 여기서 보여 준다 */}
+          {mode === 'detail' && (
+            <section className="is-sec" aria-label="분석 주제">
+              <h3 className="is-h">
+                분석 주제 <small>복수 선택 · 여러 개를 동시에 켤 수 있습니다</small>
+              </h3>
+              <ul className="is-topics">
+                {TOPIC_ORDER.map((tp) => {
+                  const on = topics.includes(tp);
+                  return (
+                    <li key={tp} className={`is-topic is-topic-${tp} ${on ? 'active' : ''}`}>
+                      <span className="is-topic-mark" aria-hidden>
+                        {on ? '✓' : '+'}
+                      </span>
+                      <span className="is-topic-text">
+                        <b>
+                          {TOPIC_SHORT[tp]} <em>{on ? '켜짐' : '꺼짐'}</em>
+                        </b>
+                        <small>{TOPIC_META[tp].sub}</small>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           {/* 제주 전도: 장소별 시점 칩(데스크톱 상단 view-nav 와 같은 목록) */}
           {mode === 'island' && (

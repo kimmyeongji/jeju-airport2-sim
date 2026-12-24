@@ -7,9 +7,9 @@ interface Props {
   onTopic: (t: Topic) => void;
 }
 
-const TOPIC_ORDER: Topic[] = ['oreum', 'birds', 'flood'];
+export const TOPIC_ORDER: Topic[] = ['oreum', 'birds', 'flood'];
 
-const TOPIC_META: Record<Topic, { sub: string; hint: string; key: string }> = {
+export const TOPIC_META: Record<Topic, { sub: string; hint: string; key: string }> = {
   oreum: {
     sub: '깎는 깊이 · 흙의 양 · 높이 한계',
     hint: '오름 절취: 깎는 깊이·흙의 양·높이 한계를 넘는 곳·공사 전 지형 (단축키 O)',

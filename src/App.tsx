@@ -812,7 +812,7 @@ export default function App() {
 
   return (
     <div
-      className={`app ${leftOpen ? '' : 'left-collapsed'} ${rightOpen ? '' : 'right-collapsed'} ${topics.includes('birds') || topics.includes('flood') ? '' : 'no-timeline'}`}
+      className={`app ${leftOpen ? '' : 'left-collapsed'} ${rightOpen ? '' : 'right-collapsed'} ${topics.includes('birds') || topics.includes('flood') ? '' : 'no-timeline'} ${tourStep !== null ? 'tour-active' : ''}`}
     >
       {mode === 'island' ? <div className="canvas-wrap" ref={islandRef} /> : <div className="canvas-wrap" ref={containerRef} />}
 
