@@ -118,7 +118,7 @@ export function Timeline({ monthIdx, hour, playing, onMonth, onHour, onPlay, mon
         </span>
         <span className="tl-ctx-period">{t.period}</span>
         <span className="tl-ctx-desc">
-          {t.seasonNote} · {t.periodDesc}
+          추정 {monthRates[monthIdx].toFixed(1)}건 / 이착륙 1만 회당
         </span>
       </div>
     </footer>

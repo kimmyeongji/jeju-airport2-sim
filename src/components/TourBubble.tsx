@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { TOUR_STEPS } from '../content/explain';
 
 interface Props {
@@ -11,11 +12,25 @@ interface Props {
 
 /** 핵심 포인트 투어 말풍선 — 단계마다 질문 하나 · 볼 곳 하나 · 해볼 조작 하나를 보여 준다 */
 export function TourBubble({ step, context, onPrev, onNext, onClose }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  // 말풍선 실제 높이를 CSS 변수(--tour-h)로 알려, 모바일에서 지도 조작 버튼이 말풍선 위로 비켜 서게 한다
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const apply = () => document.documentElement.style.setProperty('--tour-h', `${el.offsetHeight}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty('--tour-h');
+    };
+  }, [step, context]);
   const s = TOUR_STEPS[step];
   if (!s) return null;
   const last = step === TOUR_STEPS.length - 1;
   return (
-    <div className="tour-bubble" role="dialog" aria-label="핵심 포인트 투어">
+    <div className="tour-bubble" ref={ref} role="dialog" aria-label="핵심 포인트 투어">
       <div className="tour-top">
         <span className="tour-step">
           시작 안내 {step + 1} / {TOUR_STEPS.length}
