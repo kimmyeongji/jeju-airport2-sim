@@ -201,7 +201,7 @@ export function FloodPanel({
             <li>
               <span>부지에서 흘러나가는 비율(유출계수)</span>
               <b>{buried ? FLOOD_ASSUMPTIONS.footprintRunoff : '—'}</b>
-              <em>포장·정지된 부지에서 표면으로 흐르는 비율</em>
+              <em>비 온 양 가운데 땅 위로 흘러나가는 비율. 나머지는 땅속으로 스며든다고 가정</em>
             </li>
             <li>
               <span>서쪽 고지 유효 유출 면적</span>
@@ -218,16 +218,27 @@ export function FloodPanel({
       </section>
 
       <section className="panel-section">
-        <Accordion title="왜 물이 고일까" meta="보도로 확인된 사실">
+        <Accordion title="왜 물이 고일까" meta="정부·언론 자료로 확인된 사실">
           <p className="flood-fact">
-            예정지 일대 숨골은 전략환경영향평가 초안 <b>{SUMGGOL_FACTS.eiaCount}곳</b>에서 시작해, 2019년 주민·환경단체 조사에서{' '}
-            <b>{SUMGGOL_FACTS.survey2019}곳</b>, 2023년 KBS 보도에서는 <b>{SUMGGOL_FACTS.reported2023}여 곳</b>으로 늘었습니다. 숨골은
-            “용암동굴 천장에 구멍이 생겨 빗물이 지하로 흘러드는 입구”입니다.
+            예정지 숨골은 전략환경영향평가 초안 <b>{SUMGGOL_FACTS.eiaCount}곳</b>(2019)에서 시작해, 주민·환경단체가 한 달 동안 조사한{' '}
+            <b>{SUMGGOL_FACTS.survey2019}곳</b>(2019-08, 기존 8곳 외 {SUMGGOL_FACTS.survey2019Added}곳 추가), 국토부 평가서에서는{' '}
+            <b>{SUMGGOL_FACTS.official2023}곳</b>(2023-03, 인공 {SUMGGOL_FACTS.artificial2023}·자연 {SUMGGOL_FACTS.natural2023}, 보존가치가
+            높다고 본 곳 {SUMGGOL_FACTS.highValue2023}곳)으로 늘었습니다. KBS는 2023년 4월 “숨골 {SUMGGOL_FACTS.reported2023}여 곳”이라고
+            보도했습니다. 숨골은 빗물이 주변보다 빠르게 땅속으로 들어가는 입구입니다(환경부 2023-03-06 정의).
           </p>
           <p className="flood-fact">
-            KBS(2023)는 부지 안 <b>온평천 {SUMGGOL_FACTS.streamKm}km</b>와 <b>물 저장 공간(저류지) {SUMGGOL_FACTS.reservoirs}곳</b>이 사라질 수
-            있다고 보도했고, 전문가 자문의견서는 빗물 흡수 면적이 줄어 침수 피해가 커질 것으로 진단했습니다. 수산리·난산리는
+            KBS(2023-04-12)는 부지 안 <b>온평천 {SUMGGOL_FACTS.streamKm}km</b>와 <b>저류지(물을 저장하는 곳) {SUMGGOL_FACTS.reservoirs}곳</b>이
+            사라질 수 있다고 보도했고, 전문가 자문의견서는 빗물 흡수 면적이 줄어 침수 피해가 커질 것으로 진단했습니다. 수산리·난산리는
             자연재해위험지구입니다.
+          </p>
+          <p className="flood-fact">
+            <b>시민사회 주장:</b> 비상도민회의는 주민과 2년 동안 세 차례 조사해 숨골 <b>{SUMGGOL_FACTS.civicSurvey2023}곳</b>을 찾았다고
+            주장합니다(2023-04-13 브리핑). 또 국토부 평가가 빗물이 난산리로 집중된다고 분석하면서도 수산리 등 북쪽을 물이 모여 흐르는 범위(유역)에서 빼
+            유역을 축소했다는 의혹이 제기됐습니다(KBS 2023-04-11). 이 패널의 구역 3곳과 배분 비율은 그 분석을 재현한 값이 아닙니다.
+          </p>
+          <p className="flood-fact">
+            평가 절차: 환경부는 2021-07-20 전략환경영향평가를 반려했다가 2023-03-06 조건부 협의했습니다. 본 환경영향평가 초안은
+            2026-12-16 국토부의 조사 보완 지시로 제출이 미뤄졌습니다(KBS 2026-12-16).
           </p>
           <button className="link-btn" onClick={onOpenMethod}>
             숨골·침수 모델 가정과 출처 보기 →
