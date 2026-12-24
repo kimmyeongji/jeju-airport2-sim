@@ -93,6 +93,8 @@ export default function App() {
   const [explainOpen, setExplainOpen] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
   const [hintVisible, setHintVisible] = useState(true);
+  /** 드래그 조작 안내: 투어 중에도 보이고, 사용자가 지도를 한 번 조작하면 숨긴다 */
+  const [dragHintVisible, setDragHintVisible] = useState(true);
   const [emphasize, setEmphasize] = useState<string | null>(null);
   const [emphPinned, setEmphPinned] = useState<string | null>(null);
 
@@ -240,7 +242,10 @@ export default function App() {
       onHoverOreum: () => {},
       onSelectInfo: (iid) => setInfoId(iid),
       // 지도를 처음 드래그·줌하면 안내 배지를 자동으로 숨긴다
-      onUserInteract: () => setHintVisible((v) => (v ? false : v)),
+      onUserInteract: () => {
+        setHintVisible((v) => (v ? false : v));
+        setDragHintVisible((v) => (v ? false : v));
+      },
     });
     sceneRef.current = scene;
     const initialView = pendingViewRef.current ?? TOPIC_VIEW[topicRef.current];
@@ -265,7 +270,10 @@ export default function App() {
         setIslandFocus(f);
         islandSceneRef.current?.focus(f);
       },
-      onUserInteract: () => setHintVisible((v) => (v ? false : v)),
+      onUserInteract: () => {
+        setHintVisible((v) => (v ? false : v));
+        setDragHintVisible((v) => (v ? false : v));
+      },
     });
     islandSceneRef.current = s;
     s.setSelected(selectedSiteRef.current);
@@ -500,6 +508,7 @@ export default function App() {
   const handleWelcomeDismiss = useCallback(() => {
     setWelcomeOpen(false);
     setHintVisible(true);
+    setDragHintVisible(true);
   }, []);
   /** 투어를 끝내거나 건너뛰면 현재 지도·주제를 유지한 채 계속 탐색할 수 있게 한다 */
   const finishTour = useCallback(() => {
@@ -661,13 +670,13 @@ export default function App() {
           )}
           {hintVisible && !welcomeOpen && <MapHint topics={topics} topic={topic} monthIdx={monthIdx} />}
           {!hintVisible && (
-            <button className="hint-help" onClick={() => setHintVisible(true)} aria-label="지도 기호 안내 다시 보기" title="지도 기호 안내 다시 보기">
+            <button className="hint-help" onClick={() => { setHintVisible(true); setDragHintVisible(true); }} aria-label="지도 기호 안내 다시 보기" title="지도 기호 안내 다시 보기">
               지도 읽는 법
             </button>
           )}
         </>
       )}
-      {hintVisible && (mode === 'island' || !welcomeOpen) && <DragHint />}
+      {dragHintVisible && (mode === 'island' || !welcomeOpen) && <DragHint />}
 
       {/* 데스크톱 전용: 접힌 패널을 다시 여는 가장자리 탭(오른쪽 탭은 핵심 KPI 배지 겸용) */}
       {!leftOpen && (
