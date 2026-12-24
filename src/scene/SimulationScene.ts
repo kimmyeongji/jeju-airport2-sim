@@ -2087,7 +2087,7 @@ export class SimulationScene {
                 ringDummy.updateMatrix();
                 grp.ringMesh.setMatrixAt(ringCount, ringDummy.matrix);
                 const fade = Math.pow(1 - ph, 1.3);
-                ringColor.copy(danger).multiplyScalar(0.4 + 1.25 * fade);
+                ringColor.copy(danger).multiplyScalar(0.3 + 0.85 * fade);
                 grp.ringMesh.setColorAt(ringCount, ringColor);
                 ringCount++;
               }
