@@ -121,6 +121,25 @@ export function PanelTabs({
   );
 }
 
+/** 지도를 처음 조작하기 전까지 보여 주는 드래그 안내 (v0.20) */
+export function DragHint() {
+  return (
+    <div className="drag-hint" role="note" aria-label="지도 조작 안내">
+      <svg className="dh-mouse" viewBox="0 0 14 20" width="12" height="17" aria-hidden>
+        <rect x="1" y="1" width="12" height="18" rx="6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M7 1v6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M3.5 5.5h7" stroke="currentColor" strokeWidth="1.2" opacity="0.55" />
+      </svg>
+      <span className="dh-text dh-desktop">
+        마우스로 <b>클릭한 채 드래그</b>해 화면을 움직여 보세요 <span className="dh-sub">· 스크롤로 확대·축소</span>
+      </span>
+      <span className="dh-text dh-touch">
+        <b>손가락으로 드래그</b>해 화면을 움직여 보세요
+      </span>
+    </div>
+  );
+}
+
 /** 지도 위에 떠 있는 한 줄 기호 안내 */
 export function MapHint({ topics, topic, monthIdx }: { topics: Topic[]; topic: Topic; monthIdx?: number }) {
   const mig = monthIdx != null ? migrationOf(monthIdx) : null;

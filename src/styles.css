@@ -5809,3 +5809,90 @@ details.fold[open] > summary {
     font-size: 13px;
   }
 }
+
+/* ═══════════════════ v0.20: 처음 조작 전 드래그 안내 ═══════════════════ */
+.drag-hint {
+  position: fixed;
+  top: 138px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100vw - 20px);
+  padding: 6px 13px 6px 10px;
+  border-radius: 999px;
+  background: rgba(8, 13, 23, 0.88);
+  border: 1px solid rgba(94, 234, 212, 0.4);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+  color: #c4d3e6;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: dragHintIn 0.35s ease-out;
+}
+
+@keyframes dragHintIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.drag-hint b {
+  color: #f1f7ff;
+  font-weight: 800;
+}
+
+.drag-hint .dh-mouse {
+  flex-shrink: 0;
+  color: #5eead4;
+  animation: dhMouseNudge 2.2s ease-in-out infinite;
+}
+
+@keyframes dhMouseNudge {
+  0%,
+  100% {
+    transform: translateX(-2px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+}
+
+.drag-hint .dh-touch {
+  display: none;
+}
+
+.drag-hint .dh-sub {
+  color: #93a6be;
+}
+
+@media (max-width: 1120px) {
+  .drag-hint {
+    top: 158px;
+  }
+}
+
+@media (max-width: 640px) {
+  .drag-hint {
+    top: 156px;
+    padding: 5px 11px 5px 9px;
+    font-size: 10.5px;
+    gap: 6px;
+  }
+  .drag-hint .dh-desktop {
+    display: none;
+  }
+  .drag-hint .dh-touch {
+    display: inline;
+  }
+}

@@ -10,7 +10,7 @@ import { MethodModal } from './components/MethodModal';
 import { RightPanel, type ChartDatum } from './components/RightPanel';
 import { Timeline } from './components/Timeline';
 import { TOPIC_SHORT, TopBar, detailViewsFor, type AppMode, type Topic } from './components/TopBar';
-import { MapHint, TopicBar } from './components/TopicBar';
+import { DragHint, MapHint, TopicBar } from './components/TopicBar';
 import { TourBubble } from './components/TourBubble';
 import { WelcomeCard } from './components/WelcomeCard';
 import { TOUR_STEPS, buildInfoCard, fmtHour, scenarioLabel, type InfoContext } from './content/explain';
@@ -265,6 +265,7 @@ export default function App() {
         setIslandFocus(f);
         islandSceneRef.current?.focus(f);
       },
+      onUserInteract: () => setHintVisible((v) => (v ? false : v)),
     });
     islandSceneRef.current = s;
     s.setSelected(selectedSiteRef.current);
@@ -666,6 +667,7 @@ export default function App() {
           )}
         </>
       )}
+      {hintVisible && (mode === 'island' || !welcomeOpen) && <DragHint />}
 
       {/* 데스크톱 전용: 접힌 패널을 다시 여는 가장자리 탭(오른쪽 탭은 핵심 KPI 배지 겸용) */}
       {!leftOpen && (

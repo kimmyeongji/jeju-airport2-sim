@@ -148,7 +148,7 @@ export class IslandScene {
   private viewW = 1;
   private viewH = 1;
   private lastCamKey = '';
-  private callbacks: { onSelectSite: (id: string) => void };
+  private callbacks: { onSelectSite: (id: string) => void; onUserInteract?: () => void };
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
   private downPos = { x: 0, y: 0 };
@@ -161,7 +161,7 @@ export class IslandScene {
   private resizeObs: ResizeObserver;
   private markersPick: THREE.Object3D[] = [];
 
-  constructor(container: HTMLElement, callbacks: { onSelectSite: (id: string) => void }) {
+  constructor(container: HTMLElement, callbacks: { onSelectSite: (id: string) => void; onUserInteract?: () => void }) {
     this.container = container;
     this.callbacks = callbacks;
 
@@ -195,6 +195,7 @@ export class IslandScene {
     // 사용자가 직접 드래그·줌을 시작하면 진행 중인 카메라 이동 애니메이션보다 사용자 조작을 우선한다
     this.controls.addEventListener('start', () => {
       if (this.camAnim) this.camAnim = null;
+      this.callbacks.onUserInteract?.();
     });
 
     this.labelLayer = document.createElement('div');
