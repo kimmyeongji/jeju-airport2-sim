@@ -53,7 +53,7 @@ const BASIS_LABEL: Record<string, string> = {
   estimated: '위치 추정',
 };
 
-const BIRD_LEGEND: { key: string; swatch: string; title: string; desc: string; icon?: string }[] = [
+export const BIRD_LEGEND: { key: string; swatch: string; title: string; desc: string; icon?: string }[] = [
   { key: 'heat', swatch: 'ml-heat', title: '붉은 빛무리', desc: '위험 열점 — 비행 경로 주변에서 충돌 위험이 높게 계산된 공기층이 밝게 깜빡입니다.' },
   {
     key: 'hazards',

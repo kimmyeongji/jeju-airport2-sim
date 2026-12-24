@@ -42,7 +42,7 @@ export function detailViewsFor(topic: Topic): ViewButton[] {
   return topic === 'birds' ? VIEW_BUTTONS_BIRDS : topic === 'oreum' ? VIEW_BUTTONS_OREUM : VIEW_BUTTONS_FLOOD;
 }
 
-const ISLAND_BUTTONS: { id: string; label: string }[] = [
+export const ISLAND_BUTTONS: { id: string; label: string }[] = [
   { id: 'overview', label: '전체' },
   { id: 'jeju', label: '제주공항' },
   { id: 'airport2', label: '제2공항 예정지' },
@@ -80,6 +80,9 @@ interface Props {
   /** 키보드 단축키 안내 모달 열기 */
   onOpenShortcuts: () => void;
   shortcutsOpen: boolean;
+  /** 모바일 '정보' 시트 열기 — 헤더 아래 목적 문장 버튼과 하단 바 '정보' 버튼이 함께 쓴다 */
+  onOpenInfo: () => void;
+  infoOpen?: boolean;
 }
 
 export function TopBar({
@@ -103,6 +106,8 @@ export function TopBar({
   copyState,
   onOpenShortcuts,
   shortcutsOpen,
+  onOpenInfo,
+  infoOpen = false,
 }: Props) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const detailViews = detailViewsFor(topic);
@@ -116,6 +121,7 @@ export function TopBar({
         : SUBTITLE[topic];
   const badge = mode === 'island' ? '제주 전도 · 실측 지형 모형 v0.21' : multi ? '환경 변화·위험 시뮬레이션' : '환경 변화·위험 시뮬레이션';
   return (
+    <>
     <header className={`topbar mode-${mode} ${mode === 'detail' ? detailTopicClass : ''}`}>
       <div className="brand">
         <div className="brand-mark" aria-hidden>
@@ -276,5 +282,19 @@ export function TopBar({
         )}
       </div>
     </header>
+    {/* 모바일 전용: 헤더 바로 아래 목적 문장 한 줄(최대 2줄) + 버전/정보 버튼. 누르면 '정보' 시트가 열린다. */}
+    <button
+      type="button"
+      className={`mobile-purpose ${infoOpen ? 'active' : ''}`}
+      onClick={onOpenInfo}
+      aria-label={`앱 정보와 안내 열기 — ${subtitle}`}
+      aria-haspopup="dialog"
+      aria-expanded={infoOpen}
+      title={`${subtitle} · 앱 정보와 안내 보기`}
+    >
+      <span className="mp-text">{subtitle}</span>
+      <span className="mp-ver">v0.21 · 정보 ⓘ</span>
+    </button>
+    </>
   );
 }

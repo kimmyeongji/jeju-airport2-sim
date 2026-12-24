@@ -28,7 +28,7 @@ interface Props {
   onSwitchTopic?: (t: Topic) => void;
 }
 
-const FLOOD_LEGEND: { key: string; swatch: string; title: string; desc: string }[] = [
+export const FLOOD_LEGEND: { key: string; swatch: string; title: string; desc: string }[] = [
   { key: 'water', swatch: 'ml-water', title: '파란 원판', desc: '침수 지역 — 단순 계산으로 구한 높이까지 낮은 땅에 고인 물입니다.' },
   { key: 'ripple', swatch: 'ml-ripple', title: '퍼지는 물결 고리', desc: '물이 차오를 때 수면에 퍼지는 물결입니다. 보기 위한 효과이며 측정값이 아닙니다.' },
   { key: 'buried', swatch: 'ml-buried', title: '붉은 고리', desc: '공항 부지 안 숨골 — 공항을 지으면 흙에 덮인다고 가정한 곳이며 깜빡입니다.' },

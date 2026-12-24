@@ -6,6 +6,7 @@ import { IslandPanel } from './components/IslandPanel';
 import { LeftPanel } from './components/LeftPanel';
 import { MapControls } from './components/MapControls';
 import { MobileBar } from './components/MobileBar';
+import { MobileInfoSheet } from './components/MobileInfoSheet';
 import { OreumPanel } from './components/OreumPanel';
 import { MethodModal } from './components/MethodModal';
 import { RightPanel, type ChartDatum } from './components/RightPanel';
@@ -97,8 +98,9 @@ export default function App() {
   const [topics, setTopics] = useState<Topic[]>(initial.topics);
   const topic: Topic = topics[topics.length - 1];
   const [floodAnimKey, setFloodAnimKey] = useState(0);
-  // 모바일: 시점 선택 바텀 시트
+  // 모바일: 시점 선택 바텀 시트 · 앱 정보/안내 바텀 시트
   const [viewsOpen, setViewsOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   // 2·3단계 해설: 상세 카드 id, 심층 해설 드로어, 핵심 포인트 투어, 지도 안내 배지, 범례 강조
   const [infoId, setInfoId] = useState<string | null>(null);
   const [explainOpen, setExplainOpen] = useState(false);
@@ -346,6 +348,7 @@ export default function App() {
       const s = parseUrlState(window.location.search).state;
       setWelcomeOpen(false);
       setTourStep(null);
+      setInfoOpen(false);
       setMode(s.mode);
       setTopics(s.topics);
       setMonthIdx(s.monthIdx);
@@ -402,20 +405,31 @@ export default function App() {
   // 패널 토글(데스크톱: 접기/펼치기, 모바일: 바텀 시트 한 번에 하나)
   const handleToggleLeft = useCallback(() => {
     setViewsOpen(false);
+    setInfoOpen(false);
     setLeftOpen((v) => !v);
     setRightOpen(false);
   }, []);
 
   const handleToggleRight = useCallback(() => {
     setViewsOpen(false);
+    setInfoOpen(false);
     setRightOpen((v) => !v);
     setLeftOpen(false);
   }, []);
 
   const handleToggleViews = useCallback(() => {
+    setInfoOpen(false);
     setViewsOpen((v) => !v);
     setLeftOpen(false);
     setRightOpen(false);
+  }, []);
+
+  /** 모바일 '정보' 시트 토글 — 다른 바텀 시트/패널은 한 번에 하나만 열리도록 닫는다 */
+  const handleToggleInfo = useCallback(() => {
+    setViewsOpen(false);
+    setLeftOpen(false);
+    setRightOpen(false);
+    setInfoOpen((v) => !v);
   }, []);
 
   const handleMode = useCallback((m: AppMode) => {
@@ -423,6 +437,7 @@ export default function App() {
     setMode(m);
     closeSheetsForSmall();
     setViewsOpen(false);
+    setInfoOpen(false);
     setTourStep(null);
     setInfoId(null);
     setEmphasize(null);
@@ -597,6 +612,7 @@ export default function App() {
     setExplainOpen(false);
     setInfoId(null);
     setViewsOpen(false);
+    setInfoOpen(false);
     setEmphasize(null);
     setEmphPinned(null);
     setHintVisible(false);
@@ -691,6 +707,7 @@ export default function App() {
         setInfoId(null);
         setTourStep(null);
         setViewsOpen(false);
+        setInfoOpen(false);
         closeSheetsForSmall();
       }
     };
@@ -703,6 +720,7 @@ export default function App() {
     setMode('detail');
     closeSheetsForSmall();
     setViewsOpen(false);
+    setInfoOpen(false);
     setTourStep(null);
     pendingViewRef.current = TOPIC_VIEW[topicRef.current];
     setView(TOPIC_VIEW[topicRef.current]);
@@ -819,6 +837,8 @@ export default function App() {
         copyState={copyState}
         onOpenShortcuts={handleOpenShortcuts}
         shortcutsOpen={shortcutsOpen}
+        onOpenInfo={handleToggleInfo}
+        infoOpen={infoOpen}
       />
 
       {mode === 'detail' && (
@@ -994,9 +1014,11 @@ export default function App() {
         leftOpen={leftOpen}
         rightOpen={rightOpen}
         viewsOpen={viewsOpen}
+        infoOpen={infoOpen}
         onToggleLeft={handleToggleLeft}
         onToggleRight={handleToggleRight}
         onToggleViews={handleToggleViews}
+        onToggleInfo={handleToggleInfo}
         onEnterDetail={handleEnterDetail}
       />
 
@@ -1048,6 +1070,45 @@ export default function App() {
             </div>
           </div>
         </>
+      )}
+
+      {infoOpen && (
+        <MobileInfoSheet
+          mode={mode}
+          topic={topic}
+          topics={topics}
+          monthIdx={monthIdx}
+          hour={hour}
+          autoRotate={autoRotate}
+          copyState={copyState}
+          emphasize={emphasize}
+          islandFocus={islandFocus}
+          onIslandFocus={(id) => {
+            setInfoOpen(false);
+            handleIslandFocus(id);
+          }}
+          onToggleAutoRotate={() => setAutoRotate((v) => !v)}
+          onResetView={() => {
+            setInfoOpen(false);
+            handleResetView();
+          }}
+          onCopyLink={handleCopyLink}
+          onOpenExplain={() => {
+            setInfoOpen(false);
+            handleOpenExplain();
+          }}
+          onOpenMethod={() => {
+            setInfoOpen(false);
+            handleOpenMethodDoc();
+          }}
+          onOpenShortcuts={() => {
+            setInfoOpen(false);
+            setShortcutsOpen(true);
+          }}
+          onClose={() => setInfoOpen(false)}
+          onLegendHover={handleLegendHover}
+          onLegendClick={handleLegendClick}
+        />
       )}
 
       {tourStep !== null && tourStep < TOUR_STEPS.length && (
