@@ -1,0 +1,703 @@
+/* ═══════════════════ 조작 편의성 · URL 공유 · 지도 조작 안내 (styles-controls.css) ═══════════════════
+   styles.css는 건드리지 않고, 이 파일에서만 새 UI(시점 초기화 · 링크 복사 · 단축키/조작 안내 ·
+   첫 조작 안내 · 지도 확대/축소 버튼 · 모바일 빠른 버튼)를 꾸민다. main.tsx에서 styles.css 다음에 불러온다. */
+
+/* ── 상단 바 칩: 시점 초기화 · 링크 복사 · 단축키 ── */
+.topbar .chip-reset,
+.topbar .chip-share {
+  color: #c7d6ea;
+}
+
+.topbar .chip-share.copied {
+  background: rgba(94, 234, 212, 0.16);
+  border-color: rgba(94, 234, 212, 0.55);
+  color: #99f6e4;
+}
+
+.topbar .chip-share.failed {
+  background: rgba(251, 113, 133, 0.14);
+  border-color: rgba(251, 113, 133, 0.5);
+  color: #fecdd3;
+}
+
+.topbar .chip-help {
+  display: inline-grid;
+  place-items: center;
+  min-width: 27px;
+  padding: 4px 7px;
+  font-weight: 800;
+  font-size: 12.5px;
+  line-height: 1.25;
+  border-color: rgba(148, 163, 184, 0.34);
+  color: #dbe5f2;
+}
+
+.topbar .chip-reset:focus-visible,
+.topbar .chip-share:focus-visible,
+.topbar .chip-help:focus-visible,
+.qd-btn:focus-visible,
+.mc-btn:focus-visible,
+.shortcuts-close:focus-visible {
+  outline: 2px solid #5eead4;
+  outline-offset: 2px;
+}
+
+/* 데스크톱 넓은 화면: 새 칩 3개가 늘어난 만큼 칩 간격·여백을 살짝 줄여
+   상단 바가 한 줄로 유지되게 한다(1440px 기준). 좁아지면 기존처럼 자연스럽게 줄바꿈된다. */
+@media (min-width: 1121px) {
+  .topbar .view-nav {
+    gap: 3px;
+  }
+
+  .topbar .view-nav .chip {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+
+  .topbar .view-nav .chip-help {
+    min-width: 25px;
+    padding: 4px 6px;
+  }
+
+  .topbar .view-nav .nav-sep {
+    margin: 0 1px;
+  }
+}
+
+/* ── 모바일 전용 빠른 버튼(링크 복사 · 단축키) ── */
+.quick-dock,
+.quick-toast {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .quick-dock {
+    position: fixed;
+    top: 178px;
+    right: 8px;
+    z-index: 22;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .qd-btn {
+    width: 40px;
+    height: 40px;
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(9, 15, 26, 0.92);
+    color: #dbe5f2;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .qd-btn:active {
+    background: rgba(30, 41, 59, 0.95);
+    border-color: rgba(94, 234, 212, 0.6);
+  }
+
+  .qd-btn.copied {
+    border-color: rgba(94, 234, 212, 0.6);
+    background: rgba(17, 55, 60, 0.94);
+    color: #99f6e4;
+  }
+
+  .qd-btn.failed {
+    border-color: rgba(251, 113, 133, 0.6);
+    color: #fecdd3;
+  }
+
+  .quick-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 68px;
+    transform: translateX(-50%);
+    z-index: 40;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(94, 234, 212, 0.55);
+    background: rgba(9, 15, 26, 0.96);
+    color: #d5fffa;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+    animation: quickToastIn 0.16s ease-out;
+  }
+
+  /* 모바일 '시점' 시트 하단 칩: 2줄로 정돈 */
+  .mview-foot {
+    flex-wrap: wrap;
+  }
+
+  .mview-foot .mview-chip {
+    flex: 1 1 calc(50% - 4px);
+  }
+}
+
+@keyframes quickToastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ═══════════════ 첫 조작 안내: 아이콘 + 두 줄 카드 (마우스 / 손가락) ═══════════════
+   기존 styles.css의 한 줄 pill 모양을 덮어써서, 아이콘과 두 줄 문구가 또렷하게 보이는 카드로 만든다. */
+.drag-hint {
+  top: 134px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px 8px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(94, 234, 212, 0.52);
+  background: rgba(8, 13, 23, 0.93);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #e2ecf9;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: normal;
+  pointer-events: none;
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+
+.drag-hint .dh-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.drag-hint .dh-row.dh-desktop {
+  display: flex;
+}
+
+.drag-hint .dh-row.dh-touch {
+  display: none;
+}
+
+.drag-hint .dh-ico {
+  flex-shrink: 0;
+  color: #5eead4;
+}
+
+.drag-hint b {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.drag-hint .dh-keys {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 1px;
+}
+
+.drag-hint .dh-keys i {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: rgba(94, 234, 212, 0.16);
+  color: #99f6e4;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* 터치 기기(또는 좁은 화면)에서는 손가락 안내만 보여 준다 */
+@media (max-width: 640px), (hover: none) and (pointer: coarse) {
+  .drag-hint .dh-row.dh-desktop {
+    display: none;
+  }
+
+  .drag-hint .dh-row.dh-touch {
+    display: flex;
+  }
+}
+
+@media (max-width: 1120px) {
+  .drag-hint {
+    top: 160px;
+  }
+}
+
+@media (max-width: 640px) {
+  .drag-hint {
+    top: 152px;
+    left: 8px;
+    right: auto;
+    transform: none;
+    max-width: calc(100vw - 64px);
+    padding: 7px 11px 7px 9px;
+    gap: 5px;
+    font-size: 11.5px;
+    border-radius: 13px;
+    animation: dhPopIn 0.28s ease-out;
+  }
+
+  /* 제주 전도 모드에는 분석 주제 바가 없으므로 더 위에 붙인다 */
+  .drag-hint-island {
+    top: 108px;
+  }
+}
+
+@keyframes dhPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ═══════════════ '지도 읽는 법' · '조작 안내' 다시 보기 버튼 ═══════════════ */
+.hint-tools {
+  position: fixed;
+  top: 134px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100vw - 16px);
+}
+
+.hint-tools .hint-help {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  display: inline-flex;
+  margin: 0;
+}
+
+.hint-tools .hint-help.hint-controls::before {
+  content: '↔';
+  background: rgba(94, 234, 212, 0.16);
+  color: #99f6e4;
+  font-size: 11px;
+}
+
+@media (max-width: 1120px) {
+  .hint-tools {
+    top: 160px;
+  }
+}
+
+@media (max-width: 640px) {
+  .hint-tools {
+    top: 152px;
+    left: 8px;
+    right: auto;
+    transform: none;
+    justify-content: flex-start;
+    max-width: calc(100vw - 64px);
+  }
+
+  .hint-tools-island {
+    top: 108px;
+  }
+
+  /* 모바일에서는 지도 기호 안내 배지가 숨겨지므로 '조작 안내' 버튼만 보여 준다 */
+  .hint-tools .hint-help.hint-legend {
+    display: none;
+  }
+
+  .hint-tools .hint-help {
+    min-height: 32px;
+    padding: 6px 12px 6px 8px;
+    font-size: 11px;
+  }
+}
+
+/* ═══════════════ 지도 조작 버튼: 확대(+) · 축소(−) · 처음 시점으로(↺) ═══════════════
+   상세 화면과 제주 전도 화면 모두에서 지도 가장자리(오른쪽 아래)에 떠 있는다.
+   타임라인 높이(--tl-h) 위로 띄워 타임라인·모바일 바와 겹치지 않게 한다. */
+.map-controls {
+  position: fixed;
+  right: 14px;
+  bottom: calc(var(--tl-h, 0px) + 42px);
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(9, 15, 26, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.mc-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(15, 23, 42, 0.82);
+  color: #e2ecf9;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.08s;
+}
+
+.mc-btn:hover {
+  background: rgba(30, 41, 59, 0.92);
+  border-color: rgba(94, 234, 212, 0.55);
+  color: #ffffff;
+}
+
+.mc-btn:active {
+  transform: scale(0.94);
+  background: rgba(94, 234, 212, 0.16);
+  border-color: rgba(94, 234, 212, 0.6);
+  color: #d5fffa;
+}
+
+.mc-btn.mc-reset {
+  color: #99f6e4;
+  border-color: rgba(94, 234, 212, 0.36);
+  font-size: 21px;
+}
+
+.mc-btn.mc-reset:hover {
+  background: rgba(17, 55, 60, 0.9);
+  border-color: rgba(94, 234, 212, 0.65);
+  color: #d5fffa;
+}
+
+/* 데스크톱에서 오른쪽 분석 패널이 열려 있으면 버튼 그룹을 패널 왼쪽 옆으로 비켜 놓는다 */
+@media (min-width: 1121px) {
+  .app:not(.right-collapsed) .map-controls {
+    right: 382px;
+  }
+}
+
+@media (min-width: 1121px) and (max-width: 1280px) {
+  .app:not(.right-collapsed) .map-controls {
+    right: 356px;
+  }
+}
+
+@media (max-width: 1120px) {
+  .map-controls {
+    right: 10px;
+    bottom: calc(var(--tl-h, 0px) + 28px);
+  }
+}
+
+@media (max-width: 640px) {
+  .map-controls {
+    right: 8px;
+    /* 모바일 바(약 56px) + 타임라인(64px부터) + 여유 간격 */
+    bottom: calc(var(--tl-h, 0px) + 78px);
+    gap: 5px;
+    padding: 5px;
+    border-radius: 15px;
+  }
+}
+
+/* ═══════════════ 키보드 단축키 · 마우스/손가락 조작 안내 모달 ═══════════════ */
+.shortcuts-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(3, 6, 12, 0.74);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  animation: shortcutsFade 0.16s ease-out;
+}
+
+.shortcuts-modal {
+  width: min(440px, 100%);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 18px 18px 14px;
+  border-radius: 18px;
+  background: var(--panel-solid, #0d1522);
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #cbd7e6;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+  outline: none;
+  animation: shortcutsPop 0.18s ease-out;
+}
+
+.shortcuts-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.shortcuts-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #5eead4;
+}
+
+.shortcuts-head h2 {
+  margin: 3px 0 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+
+.shortcuts-close {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.1);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.shortcuts-close:hover {
+  color: #fff;
+  border-color: rgba(94, 234, 212, 0.55);
+  background: rgba(94, 234, 212, 0.12);
+}
+
+.shortcuts-desc {
+  margin: 9px 0 4px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #9fb0c6;
+}
+
+.shortcuts-section {
+  margin: 11px 2px 3px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #5eead4;
+}
+
+.shortcuts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 10px;
+}
+
+.shortcuts-row:nth-child(odd) {
+  background: rgba(148, 163, 184, 0.055);
+}
+
+.shortcuts-keys {
+  flex: 0 0 76px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* 마우스·손가락 안내 줄: 키캡 대신 아이콘 */
+.shortcuts-keys-icon {
+  flex: 0 0 28px;
+  justify-content: center;
+}
+
+.shortcuts-ico {
+  flex-shrink: 0;
+  color: #5eead4;
+}
+
+.shortcuts-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 27px;
+  height: 25px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  border-bottom-width: 2px;
+  background: rgba(148, 163, 184, 0.12);
+  color: #eef4fb;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.shortcuts-label {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #dbe5f2;
+}
+
+.shortcuts-foot {
+  margin: 10px 2px 0;
+  padding-top: 9px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #8296b0;
+}
+
+@keyframes shortcutsFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shortcutsPop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .shortcuts-backdrop {
+    padding: 12px;
+  }
+
+  .shortcuts-modal {
+    padding: 15px 13px 11px;
+    border-radius: 16px;
+  }
+
+  .shortcuts-head h2 {
+    font-size: 17px;
+  }
+
+  .shortcuts-row {
+    padding: 5px 6px;
+    gap: 8px;
+  }
+
+  .shortcuts-keys {
+    flex-basis: 64px;
+  }
+
+  .shortcuts-keys-icon {
+    flex-basis: 26px;
+  }
+
+  .shortcuts-label {
+    font-size: 12px;
+  }
+}
+
+/* 아주 좁은 화면(320px대)에서는 안내 모달이 스크롤 없이 한눈에 들어오도록 여백을 더 줄인다 */
+@media (max-width: 360px) {
+  .shortcuts-backdrop {
+    padding: 10px;
+  }
+
+  .shortcuts-modal {
+    padding: 13px 11px 10px;
+    border-radius: 15px;
+  }
+
+  .shortcuts-head h2 {
+    font-size: 16px;
+  }
+
+  .shortcuts-desc {
+    margin: 7px 0 2px;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .shortcuts-section {
+    margin: 8px 2px 2px;
+  }
+
+  .shortcuts-row {
+    padding: 4px 5px;
+    gap: 7px;
+  }
+
+  .shortcuts-kbd {
+    min-width: 25px;
+    height: 23px;
+    font-size: 11px;
+  }
+
+  .shortcuts-label {
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .shortcuts-foot {
+    margin-top: 7px;
+    padding-top: 7px;
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shortcuts-backdrop,
+  .shortcuts-modal,
+  .quick-toast,
+  .drag-hint {
+    animation: none;
+  }
+}

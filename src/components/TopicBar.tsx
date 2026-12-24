@@ -1,4 +1,5 @@
-import { TOPIC_SHORT, type Topic } from './TopBar';
+import { TOPIC_SHORT, type AppMode, type Topic } from './TopBar';
+import { FingerDragIcon, MouseDragIcon, MouseWheelIcon, PinchIcon } from './ControlIcons';
 import { migrationOf } from '../data/birds';
 
 interface Props {
@@ -121,21 +122,46 @@ export function PanelTabs({
   );
 }
 
-/** 지도를 처음 조작하기 전까지 보여 주는 드래그 안내 (v0.20) */
-export function DragHint() {
+/**
+ * 지도를 처음 조작하기 전까지 보여 주는 조작 안내.
+ * 마우스 사용자에게는 '왼쪽 버튼으로 끌어서 돌리기 / 휠로 확대·축소'를,
+ * 손가락 사용자에게는 '한 손가락으로 끌어서 돌리기 / 두 손가락으로 벌려 확대·축소'를
+ * 아이콘과 두 줄의 짧은 문구로 알려 준다(표시 전환은 styles-controls.css가 화면 폭·입력 방식에 따라 처리).
+ */
+export function DragHint({ mode = 'detail' }: { mode?: AppMode }) {
   return (
-    <div className="drag-hint" role="note" aria-label="지도 조작 안내">
-      <svg className="dh-mouse" viewBox="0 0 14 20" width="12" height="17" aria-hidden>
-        <rect x="1" y="1" width="12" height="18" rx="6" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <path d="M7 1v6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        <path d="M3.5 5.5h7" stroke="currentColor" strokeWidth="1.2" opacity="0.55" />
-      </svg>
-      <span className="dh-text dh-desktop">
-        마우스로 <b>클릭한 채 드래그</b>해 화면을 움직여 보세요 <span className="dh-sub">· 스크롤로 확대·축소</span>
-      </span>
-      <span className="dh-text dh-touch">
-        <b>손가락으로 드래그</b>해 화면을 움직여 보세요
-      </span>
+    <div className={`drag-hint drag-hint-${mode}`} role="note" aria-label="지도 조작 안내">
+      {/* 마우스: 두 줄(끌어서 돌리기 · 휠 확대/축소) */}
+      <div className="dh-row dh-desktop">
+        <MouseDragIcon className="dh-ico" />
+        <span>
+          <b>왼쪽 버튼</b>으로 끌어서 돌리기
+        </span>
+      </div>
+      <div className="dh-row dh-desktop">
+        <MouseWheelIcon className="dh-ico" />
+        <span>
+          <b>휠</b>로 확대 · 축소
+        </span>
+        <span className="dh-keys" aria-hidden>
+          <i>+</i>
+          <i>−</i>
+        </span>
+      </div>
+
+      {/* 터치: 두 줄(한 손가락 끌기 · 두 손가락 벌리기) */}
+      <div className="dh-row dh-touch">
+        <FingerDragIcon className="dh-ico" />
+        <span>
+          <b>한 손가락</b>으로 끌어서 돌리기
+        </span>
+      </div>
+      <div className="dh-row dh-touch">
+        <PinchIcon className="dh-ico" />
+        <span>
+          <b>두 손가락</b>으로 벌려 확대 · 축소
+        </span>
+      </div>
     </div>
   );
 }

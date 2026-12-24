@@ -4,12 +4,14 @@ import { FloodPanel } from './components/FloodPanel';
 import { InfoDrawer } from './components/InfoDrawer';
 import { IslandPanel } from './components/IslandPanel';
 import { LeftPanel } from './components/LeftPanel';
+import { MapControls } from './components/MapControls';
 import { MobileBar } from './components/MobileBar';
 import { OreumPanel } from './components/OreumPanel';
 import { MethodModal } from './components/MethodModal';
 import { RightPanel, type ChartDatum } from './components/RightPanel';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { Timeline } from './components/Timeline';
-import { TOPIC_SHORT, TopBar, detailViewsFor, type AppMode, type Topic } from './components/TopBar';
+import { TOPIC_SHORT, TopBar, detailViewsFor, type AppMode, type CopyLinkState, type Topic } from './components/TopBar';
 import { DragHint, MapHint, TopicBar } from './components/TopicBar';
 import { TourBubble } from './components/TourBubble';
 import { WelcomeCard } from './components/WelcomeCard';
@@ -22,6 +24,7 @@ import { getBirdFields, type BirdFields } from './sim/birds';
 import { ALL_OREUM_IDS, MONTHS, MONTHS_EN, createEngine, rateFor, runRisk } from './sim/engine';
 import { formatVolume, getScenario } from './sim/scenario';
 import { simulateSumgol, type HiddenDrainMode } from './sim/sumgol';
+import { TOPIC_DEFAULT_VIEW, buildShareUrl, parseUrlState, type ShareState } from './utils/urlState';
 
 const INITIAL_LAYERS: LayerState = {
   cutColors: true,
@@ -36,8 +39,8 @@ const INITIAL_LAYERS: LayerState = {
   landuse: false,
 };
 
-/** 분석 주제별 기본 시점 프리셋 */
-const TOPIC_VIEW: Record<Topic, ViewPreset> = { oreum: 'oreums', birds: 'birds', flood: 'flood' };
+/** 분석 주제별 기본 시점 프리셋 (URL 상태 직렬화와 같은 정의를 쓴다) */
+const TOPIC_VIEW: Record<Topic, ViewPreset> = TOPIC_DEFAULT_VIEW;
 const isDesktopLayout = () => typeof window !== 'undefined' && window.innerWidth > 1120;
 const NO_DAESUSAN_IDS = ALL_OREUM_IDS.filter((id) => id !== 'daesusan');
 function riskLevelLabel(v: number): string {
@@ -59,31 +62,39 @@ const ISLAND_FOCUS: Record<string, string> = {
 
 export default function App() {
   const engine = useMemo(() => createEngine(), []);
+  // URL 공유 상태 — 첫 로드 때 쿼리스트링을 검증해 읽는다(잘못된 값은 무시하고 기본값).
+  // 공유 파라미터가 하나라도 유효하면 시작 안내 모달은 건너뛰고 그 화면을 바로 보여 준다.
+  // 파라미터가 없는 첫 방문 주소는 예전과 똑같이 동작한다(상세 모드 · 버드스트라이크 · 시작 안내 표시).
+  const [initialUrl] = useState(() => parseUrlState(typeof window !== 'undefined' ? window.location.search : ''));
+  const initial = initialUrl.state;
   // 첫 화면: 제2공항 상세 시뮬레이션(제주 전도는 상단 모드 전환으로 들어가는 보조 화면)
-  const [mode, setMode] = useState<AppMode>('detail');
-  const [selectedSite, setSelectedSite] = useState('airport2');
-  const [islandFocus, setIslandFocus] = useState('overview');
+  const [mode, setMode] = useState<AppMode>(initial.mode);
+  const [selectedSite, setSelectedSite] = useState(initial.selectedSite);
+  const [islandFocus, setIslandFocus] = useState(initial.islandFocus);
 
-  const [cutIds, setCutIds] = useState<string[]>(ALL_OREUM_IDS);
-  const [monthIdx, setMonthIdx] = useState(9); // 10월 (가을 이동 시기)
-  const [hour, setHour] = useState(7);
+  const [cutIds, setCutIds] = useState<string[]>(initial.cutIds);
+  const [monthIdx, setMonthIdx] = useState(initial.monthIdx); // 기본 9 = 10월 (가을 이동 시기)
+  const [hour, setHour] = useState(initial.hour);
   const [playing, setPlaying] = useState(false);
   const [exag, setExag] = useState(3.5);
   const [layers, setLayers] = useState<LayerState>(INITIAL_LAYERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [view, setView] = useState<ViewPreset>('birds');
+  const [view, setView] = useState<ViewPreset>(initial.view);
   const [autoRotate, setAutoRotate] = useState(false);
   const [methodOpen, setMethodOpen] = useState(false);
   // 첫 방문에는 지도를 먼저 보여 주도록 PC·모바일 모두 좌우 패널을 접어 둔다(필요할 때 탭·버튼으로 연다)
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
-  // 첫 방문 시작 안내 카드 (지도 위 짧은 질문 + 시작 버튼)
-  const [welcomeOpen, setWelcomeOpen] = useState(true);
-  const [hiddenDrainMode, setHiddenDrainMode] = useState<HiddenDrainMode>('buried');
-  const [rainfallMm, setRainfallMm] = useState(100);
+  // 첫 방문 시작 안내 카드 (지도 위 짧은 질문 + 시작 버튼) — 공유 링크로 열면 건너뛴다
+  const [welcomeOpen, setWelcomeOpen] = useState(() => !initialUrl.hasStateParams);
+  // 키보드 단축키 안내 모달 · '링크 복사' 피드백
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [copyState, setCopyState] = useState<CopyLinkState>('idle');
+  const [hiddenDrainMode, setHiddenDrainMode] = useState<HiddenDrainMode>(initial.hiddenDrainMode);
+  const [rainfallMm, setRainfallMm] = useState(initial.rainfallMm);
   // 상세 모드의 분석 주제 — 오름 절취·버드스트라이크·숨골·침수를 각각 켜고 끌 수 있고, 여러 주제를 동시에 켤 수 있다.
   // 배열의 마지막 항목이 오른쪽 분석 패널에 표시되는 '기본 주제'다.
-  const [topics, setTopics] = useState<Topic[]>(['birds']);
+  const [topics, setTopics] = useState<Topic[]>(initial.topics);
   const topic: Topic = topics[topics.length - 1];
   const [floodAnimKey, setFloodAnimKey] = useState(0);
   // 모바일: 시점 선택 바텀 시트
@@ -102,6 +113,10 @@ export default function App() {
   const islandRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<SimulationScene | null>(null);
   const islandSceneRef = useRef<IslandScene | null>(null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const shortcutsOpenRef = useRef(shortcutsOpen);
+  shortcutsOpenRef.current = shortcutsOpen;
   const selectedSiteRef = useRef(selectedSite);
   selectedSiteRef.current = selectedSite;
   const islandFocusRef = useRef(islandFocus);
@@ -110,8 +125,17 @@ export default function App() {
   topicRef.current = topic;
   const topicsRef = useRef(topics);
   topicsRef.current = topics;
-  // 상세 씬이 새로 만들어질 때 적용할 시점(투어·진입 시 요청한 시점이 주제 기본 시점보다 우선)
-  const pendingViewRef = useRef<ViewPreset | null>(null);
+  // 상세 씬이 새로 만들어질 때 적용할 시점(투어·진입·URL 복원 시 요청한 시점이 주제 기본 시점보다 우선)
+  const pendingViewRef = useRef<ViewPreset | null>(initial.view);
+  const copyTimerRef = useRef<number | null>(null);
+
+  // URL에 반영할 현재 화면 상태(공유 링크로 재현할 수 있는 값들)
+  const shareState = useMemo<ShareState>(
+    () => ({ mode, topics, monthIdx, hour, view, cutIds, hiddenDrainMode, rainfallMm, islandFocus, selectedSite }),
+    [mode, topics, monthIdx, hour, view, cutIds, hiddenDrainMode, rainfallMm, islandFocus, selectedSite],
+  );
+  const shareStateRef = useRef(shareState);
+  shareStateRef.current = shareState;
 
   // ── 파생 상태 (실시간 재계산) ────────────────────────────────
   const scenario = useMemo(() => getScenario(engine.world, cutIds), [engine, cutIds]);
@@ -308,6 +332,47 @@ export default function App() {
     sceneRef.current?.setAutoRotate(autoRotate);
   }, [autoRotate]);
 
+  // ── 상태 → URL 동기화 (history.replaceState) ──────────────────
+  // 히스토리를 쌓지 않고 현재 항목의 주소만 바꾼다. 기본값과 같은 값은 주소에 남기지 않는다.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const next = buildShareUrl(window.location.href, shareState);
+    if (next !== window.location.href) window.history.replaceState(window.history.state, '', next);
+  }, [shareState]);
+
+  // ── popstate(뒤로/앞으로, 주소 직접 수정)로 주소가 바뀌면 그 상태를 화면에 반영 ──
+  useEffect(() => {
+    const onPop = () => {
+      const s = parseUrlState(window.location.search).state;
+      setWelcomeOpen(false);
+      setTourStep(null);
+      setMode(s.mode);
+      setTopics(s.topics);
+      setMonthIdx(s.monthIdx);
+      setHour(s.hour);
+      setCutIds(s.cutIds);
+      setHiddenDrainMode(s.hiddenDrainMode);
+      setRainfallMm(s.rainfallMm);
+      setView(s.view);
+      pendingViewRef.current = s.view;
+      sceneRef.current?.resetView(s.view);
+      setIslandFocus(s.islandFocus);
+      islandSceneRef.current?.focus(s.islandFocus);
+      setSelectedSite(s.selectedSite);
+      islandSceneRef.current?.setSelected(s.selectedSite);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // 언마운트 시 '복사됨' 피드백 타이머 정리
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    },
+    [],
+  );
+
   // ── 자동 재생 ────────────────────────────────────────────────
   useEffect(() => {
     if (!playing) return;
@@ -365,6 +430,81 @@ export default function App() {
     pendingViewRef.current = TOPIC_VIEW[topicRef.current];
     if (m === 'detail') setView(TOPIC_VIEW[topicRef.current]);
   }, [closeSheetsForSmall]);
+
+  /** 시점 초기화: 상세 모드는 현재 주제의 기본 시점, 제주 전도는 전체 시점으로 카메라를 되돌린다 */
+  const handleResetView = useCallback(() => {
+    setViewsOpen(false);
+    if (modeRef.current === 'island') {
+      setIslandFocus('overview');
+      islandFocusRef.current = 'overview';
+      islandSceneRef.current?.resetView();
+      return;
+    }
+    const v = TOPIC_VIEW[topicRef.current];
+    setTourStep(null);
+    setView(v);
+    pendingViewRef.current = v;
+    sceneRef.current?.resetView(v);
+  }, []);
+
+  /** 지도 위 +/− 버튼: 화면 모드에 맞는 씬의 카메라를 시선 방향으로 가깝게/멀게 옮긴다 */
+  const handleZoomIn = useCallback(() => {
+    if (modeRef.current === 'island') islandSceneRef.current?.zoomIn();
+    else sceneRef.current?.zoomIn();
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    if (modeRef.current === 'island') islandSceneRef.current?.zoomOut();
+    else sceneRef.current?.zoomOut();
+  }, []);
+
+  const handleOpenShortcuts = useCallback(() => setShortcutsOpen(true), []);
+  const handleCloseShortcuts = useCallback(() => setShortcutsOpen(false), []);
+
+  /** 클립보드 복사: navigator.clipboard 우선, 실패하면(권한·비보안 컨텍스트) execCommand('copy')로 대체 */
+  const writeClipboard = useCallback(async (text: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // 아래 대체 경로로 이어서 시도
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.left = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const showCopyFeedback = useCallback((next: CopyLinkState) => {
+    setCopyState(next);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopyState('idle');
+      copyTimerRef.current = null;
+    }, 2000);
+  }, []);
+
+  /** '링크 복사' — 주소 동기화(effect)를 기다리지 않고 현재 상태로 공유 주소를 바로 만든다 */
+  const handleCopyLink = useCallback(() => {
+    const url = buildShareUrl(window.location.href, shareStateRef.current);
+    void writeClipboard(url).then((ok) => showCopyFeedback(ok ? 'copied' : 'failed'));
+  }, [showCopyFeedback, writeClipboard]);
 
   /** 분석 주제 켜기/끄기 — 여러 주제를 동시에 켤 수 있고, 마지막에 켠 주제가 기본 패널이 된다 */
   const handleTopic = useCallback((t: Topic) => {
@@ -520,9 +660,19 @@ export default function App() {
     }
   }, []);
 
-  // ── 키보드 단축키: 1 제주 전도 / 2 제2공항 상세 / B 버드스트라이크 / F 숨골·침수 / Esc 닫기 ──────
+  // ── 키보드 단축키: 1 제주 전도 / 2 제2공항 상세 / O 오름 절취 / B 버드스트라이크 / F 숨골·침수 / R 시점 초기화 / ? 단축키 안내 / Esc 닫기 ──
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // 단축키 안내 모달이 열려 있으면 Esc로 닫기만 하고, 뒤쪽 화면·다른 모달은 건드리지 않는다
+      // (이 리스너는 App 마운트 때 한 번 등록되어 모달·방법론 모달의 리스너보다 먼저 실행된다)
+      if (shortcutsOpenRef.current) {
+        e.stopImmediatePropagation();
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setShortcutsOpen(false);
+        }
+        return;
+      }
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -531,7 +681,11 @@ export default function App() {
       else if (e.key === 'o' || e.key === 'O') handleTopic('oreum');
       else if (e.key === 'b' || e.key === 'B') handleTopic('birds');
       else if (e.key === 'f' || e.key === 'F') handleTopic('flood');
-      else if (e.key === 'Escape') {
+      else if (e.key === 'r' || e.key === 'R' || e.code === 'KeyR') handleResetView();
+      else if (e.key === '?' || (e.code === 'Slash' && e.shiftKey)) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+      } else if (e.key === 'Escape') {
         setMethodOpen(false);
         setExplainOpen(false);
         setInfoId(null);
@@ -542,7 +696,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleMode, handleTopic, closeSheetsForSmall]);
+  }, [handleMode, handleTopic, closeSheetsForSmall, handleResetView]);
 
   const handleEnterDetail = useCallback(() => {
     setWelcomeOpen(false);
@@ -660,6 +814,11 @@ export default function App() {
         onToggleRight={handleToggleRight}
         islandFocus={islandFocus}
         onIslandFocus={handleIslandFocus}
+        onResetView={handleResetView}
+        onCopyLink={handleCopyLink}
+        copyState={copyState}
+        onOpenShortcuts={handleOpenShortcuts}
+        shortcutsOpen={shortcutsOpen}
       />
 
       {mode === 'detail' && (
@@ -669,14 +828,35 @@ export default function App() {
             <WelcomeCard onStartTour={handleWelcomeTour} onDismiss={handleWelcomeDismiss} />
           )}
           {hintVisible && !welcomeOpen && <MapHint topics={topics} topic={topic} monthIdx={monthIdx} />}
-          {!hintVisible && (
-            <button className="hint-help" onClick={() => { setHintVisible(true); setDragHintVisible(true); }} aria-label="지도 기호 안내 다시 보기" title="지도 기호 안내 다시 보기">
+        </>
+      )}
+      {/* 지도를 한 번 조작해 안내가 사라진 뒤에도 다시 볼 수 있는 작은 버튼들 */}
+      {!dragHintVisible && !(mode === 'detail' && welcomeOpen) && (
+        <div className={`hint-tools hint-tools-${mode}`}>
+          {mode === 'detail' && !hintVisible && (
+            <button
+              className="hint-help hint-legend"
+              onClick={() => {
+                setHintVisible(true);
+                setDragHintVisible(true);
+              }}
+              aria-label="지도 기호 안내 다시 보기"
+              title="지도 기호 안내 다시 보기"
+            >
               지도 읽는 법
             </button>
           )}
-        </>
+          <button
+            className="hint-help hint-controls"
+            onClick={() => setDragHintVisible(true)}
+            aria-label="지도 조작 안내 다시 보기"
+            title="마우스·손가락으로 지도를 움직이는 방법 다시 보기"
+          >
+            조작 안내
+          </button>
+        </div>
       )}
-      {dragHintVisible && (mode === 'island' || !welcomeOpen) && <DragHint />}
+      {dragHintVisible && (mode === 'island' || !welcomeOpen) && <DragHint mode={mode} />}
 
       {/* 데스크톱 전용: 접힌 패널을 다시 여는 가장자리 탭(오른쪽 탭은 핵심 KPI 배지 겸용) */}
       {!leftOpen && (
@@ -850,6 +1030,21 @@ export default function App() {
               >
                 해설 · 근거 · 투어
               </button>
+              <button className="mview-chip" onClick={handleResetView}>
+                ↺ 시점 초기화
+              </button>
+              <button className={`mview-chip ${copyState === 'copied' ? 'active' : ''}`} onClick={handleCopyLink}>
+                {copyState === 'copied' ? '✓ 복사됨' : copyState === 'failed' ? '복사 실패' : '🔗 링크 복사'}
+              </button>
+              <button
+                className="mview-chip"
+                onClick={() => {
+                  setViewsOpen(false);
+                  setShortcutsOpen(true);
+                }}
+              >
+                ? 단축키 안내
+              </button>
             </div>
           </div>
         </>
@@ -886,6 +1081,45 @@ export default function App() {
       />
 
       {methodOpen && <MethodModal onClose={() => setMethodOpen(false)} />}
+
+      {/* 지도 조작 버튼: 확대(+), 축소(−), 처음 시점으로(↺) — 상세·전도 화면 모두에서 동작 */}
+      <MapControls
+        onZoomIn={handleZoomIn}
+        onZoomOut={handleZoomOut}
+        onReset={handleResetView}
+        resetLabel={mode === 'island' ? '제주 전도 전체 보기로 되돌리기' : '이 주제의 처음 시점으로 되돌리기'}
+        resetTitle={mode === 'island' ? '지금 보는 방향을 제주 전도 전체 모습으로 되돌립니다' : '지금 보는 방향을 이 주제의 처음 시점으로 되돌립니다'}
+      />
+
+      {/* 모바일 전용 빠른 버튼 — 상단 view-nav가 숨겨지는 ≤640px에서만 보인다(styles-controls.css) */}
+      <div className="quick-dock" role="group" aria-label="빠른 조작">
+        <button
+          type="button"
+          className={`qd-btn ${copyState === 'copied' ? 'copied' : ''} ${copyState === 'failed' ? 'failed' : ''}`}
+          onClick={handleCopyLink}
+          aria-label={copyState === 'copied' ? '링크를 복사했어요' : copyState === 'failed' ? '링크 복사 실패' : '링크 복사'}
+          title={copyState === 'failed' ? '복사를 하지 못했어요. 한 번 더 눌러 주세요.' : '지금 화면과 설정을 그대로 담은 링크를 복사합니다'}
+        >
+          {copyState === 'copied' ? '✓' : '🔗'}
+        </button>
+        <button
+          type="button"
+          className="qd-btn"
+          onClick={handleOpenShortcuts}
+          aria-label="키보드 단축키 안내 보기"
+          aria-haspopup="dialog"
+          title="키보드 단축키 안내 보기 (?)"
+        >
+          ?
+        </button>
+      </div>
+      {copyState !== 'idle' && (
+        <div className="quick-toast" role="status" aria-live="polite">
+          {copyState === 'copied' ? '✓ 링크를 복사했어요' : '복사하지 못했어요. 다시 눌러 주세요'}
+        </div>
+      )}
+
+      {shortcutsOpen && <ShortcutsModal onClose={handleCloseShortcuts} />}
     </div>
   );
 }
