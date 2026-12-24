@@ -701,3 +701,480 @@
     animation: none;
   }
 }
+
+/* ═══════════════ 모바일 정보 접근성 (v0.21+): 정보 시트 · 목적 문장 · 지도 읽는 법 · 타임라인 맥락 ═══════════════
+   데스크톱 상단 바에만 있던 정보를 모바일에서도 닿을 수 있게 한다. 데스크톱 레이아웃은 바꾸지 않는다. */
+
+/* 헤더 아래 목적 문장 + 버전/정보 버튼 — 모바일에서만 보인다 */
+.mobile-purpose {
+  display: none;
+}
+
+.is-action,
+.is-view-chip,
+.mobile-purpose {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-purpose:focus-visible,
+.mbar-btn:focus-visible,
+.is-action:focus-visible,
+.is-view-chip:focus-visible,
+.ml-btn:focus-visible {
+  outline: 2px solid #5eead4;
+  outline-offset: 2px;
+}
+
+/* 타임라인 모바일 맥락 줄 (기본 숨김) */
+.tl-mob-context {
+  display: none;
+}
+
+/* 오름 절취 범례 스와치 (지도 읽는 법 시트) */
+.ml-cut {
+  background: linear-gradient(135deg, #ff2f8e, #f43f5e);
+}
+
+.ml-fill {
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+}
+
+.ml-ols {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+}
+
+.ml-ghost {
+  background: rgba(176, 108, 255, 0.55);
+  border: 1px solid rgba(196, 181, 253, 0.7);
+}
+
+.ml-crop {
+  background: linear-gradient(135deg, #4ade80 0 48%, #f97316 52% 100%);
+}
+
+.is-site-dot {
+  width: 12px;
+  height: 12px;
+  margin: 3px 4px 0;
+  border-radius: 50%;
+}
+
+@media (max-width: 640px) {
+  /* ── 헤더 아래 목적 문장 한 줄(최대 2줄) + 'v0.21 · 정보 ⓘ' 배지 ── */
+  .mobile-purpose {
+    position: fixed;
+    top: 62px;
+    left: 8px;
+    right: 8px;
+    z-index: 19;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 28px;
+    padding: 3px 7px 3px 9px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    background: rgba(8, 13, 23, 0.74);
+    color: #a9bad0;
+    font-size: 9.5px;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .mobile-purpose .mp-text {
+    flex: 1;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    word-break: keep-all;
+  }
+
+  .mobile-purpose .mp-ver {
+    flex-shrink: 0;
+    padding: 2px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(251, 191, 36, 0.36);
+    background: rgba(251, 191, 36, 0.1);
+    color: #fcd34d;
+    font-size: 9px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .mobile-purpose.active {
+    border-color: rgba(94, 234, 212, 0.55);
+    background: rgba(17, 55, 60, 0.9);
+    color: #d5fffa;
+  }
+
+  /* ── 하단 액션 바: 4버튼(시점 · 설정 · 분석 · 정보)도 320px에서 한 줄에 들어가게 ── */
+  .mobile-bar {
+    gap: 4px;
+  }
+
+  .mbar-btn {
+    gap: 4px;
+    padding: 0 4px;
+    font-size: 11.5px;
+    min-width: 0;
+  }
+
+  .mbar-btn.mbar-label-analyze,
+  .mbar-btn > span {
+    min-width: 0;
+  }
+
+  .mbar-btn .mbar-label-analyze {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mbar-ico {
+    font-size: 12px;
+  }
+
+  /* ── 타임라인: 계절·시간대 맥락을 한 줄로 보여 준다 ── */
+  .tl-mob-context {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    margin-top: 5px;
+    padding: 5px 2px 0;
+    border-top: 1px dashed rgba(148, 163, 184, 0.14);
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: #8ea2bb;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .tl-mob-context .tl-ctx-season,
+  .tl-mob-context .tl-ctx-period {
+    flex-shrink: 0;
+  }
+
+  .tl-mob-context .tl-ctx-desc {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 타임라인이 맥락 한 줄만큼 높아진 만큼 투어 말풍선을 그 위로 올린다 */
+  .tour-bubble {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--tl-h, 72px) + 8px);
+  }
+
+  /* ── '앱 정보 · 안내' 바텀 시트 ── */
+  .info-sheet {
+    max-height: min(74vh, calc(100dvh - 132px));
+    overscroll-behavior: contain;
+  }
+
+  .info-sheet-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+  }
+
+  .info-sheet-body > .is-sec {
+    padding-bottom: 12px;
+  }
+
+  .info-sheet-body > .is-sec + .is-sec {
+    padding-top: 12px;
+    border-top: 1px dashed rgba(148, 163, 184, 0.14);
+  }
+
+  .info-sheet-body > .is-sec:last-child {
+    padding-bottom: 2px;
+  }
+
+  .is-h {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 7px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: -0.005em;
+    color: #e6edf7;
+  }
+
+  .is-h small {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: #8195ae;
+  }
+
+  .is-purpose {
+    margin: 0 0 8px;
+    font-size: 12px;
+    line-height: 1.65;
+    color: #cbd7e6;
+    word-break: keep-all;
+  }
+
+  .is-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+
+  /* 상단 바용 .badge-demo 는 ≤1120px에서 숨겨지므로 정보 시트 안에서는 다시 보여 준다 */
+  .info-sheet .badge-demo {
+    display: inline-block;
+    white-space: normal;
+    line-height: 1.5;
+  }
+
+  .info-sheet .about-links {
+    gap: 5px;
+  }
+
+  .info-sheet .about-links li {
+    font-size: 11.5px;
+    line-height: 1.55;
+  }
+
+  .info-sheet .about-links a {
+    font-size: 11.5px;
+    padding: 2px 0;
+  }
+
+  /* ── 정보 시트 버튼(해설 · 근거 · 투어 / 방법론 / 빠른 조작) ── */
+  .is-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .is-action {
+    flex: 1 1 calc(50% - 3px);
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(148, 163, 184, 0.08);
+    color: #dbe5f2;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+
+  .is-action:active {
+    background: rgba(148, 163, 184, 0.16);
+  }
+
+  .is-action.is-action-primary {
+    border-color: rgba(251, 191, 36, 0.5);
+    background: rgba(251, 191, 36, 0.12);
+    color: #fde68a;
+  }
+
+  .is-action.active {
+    border-color: rgba(94, 234, 212, 0.55);
+    background: rgba(94, 234, 212, 0.13);
+    color: #d5fffa;
+  }
+
+  .is-action.is-action-wide {
+    flex: 1 1 100%;
+    margin-top: 8px;
+  }
+
+  .is-actions-3 .is-action {
+    flex: 1 1 calc(33.33% - 4px);
+    padding: 8px 5px;
+    font-size: 11.5px;
+  }
+
+  /* ── 전도 시점 칩 ── */
+  .is-view-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .is-view-chip {
+    min-width: 0;
+    min-height: 42px;
+    padding: 6px 8px;
+    border-radius: 11px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(148, 163, 184, 0.07);
+    color: #cbd5e1;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .is-view-chip:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .is-view-chip.active {
+    border-color: rgba(251, 113, 133, 0.6);
+    background: rgba(251, 113, 133, 0.14);
+    color: #ffe4e6;
+  }
+
+  /* ── 지금 보는 시점 ── */
+  .is-now {
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(94, 234, 212, 0.22);
+    background: rgba(94, 234, 212, 0.07);
+  }
+
+  .is-now-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+
+  .is-now-top b {
+    color: #f1f5f9;
+    font-weight: 750;
+  }
+
+  .is-now p {
+    margin: 4px 0 0;
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: #9fb0c6;
+  }
+
+  /* ── 지도 읽는 법(범례) 목록 ── */
+  .is-legend-sub {
+    margin: 8px 0 4px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: #99f6e4;
+  }
+
+  .is-legend-sub:first-of-type {
+    margin-top: 0;
+  }
+
+  .is-legend {
+    gap: 4px;
+  }
+
+  .is-legend .ml-row {
+    padding: 8px 9px;
+    border-top: none;
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.055);
+    font-size: 10.5px;
+    line-height: 1.6;
+    color: #a9bad0;
+  }
+
+  .is-legend .ml-btn {
+    min-height: 40px;
+    border: 1px solid transparent;
+  }
+
+  .is-legend .ml-btn:hover,
+  .is-legend .ml-btn.is-active {
+    background: rgba(94, 234, 212, 0.1);
+    border-color: rgba(94, 234, 212, 0.42);
+  }
+
+  /* ── 조작 안내 목록 ── */
+  .is-controls {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .is-ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #c3d3e6;
+  }
+
+  .is-ctrl-row:nth-child(odd) {
+    background: rgba(148, 163, 184, 0.055);
+  }
+
+  .is-ctrl-ico-wrap {
+    flex: 0 0 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #5eead4;
+  }
+
+  .is-ctrl-ico {
+    flex-shrink: 0;
+  }
+
+  /* ── 버전 · 데이터 기준 요약 ── */
+  .is-fine {
+    margin: 0 0 5px;
+    font-size: 10.5px;
+    line-height: 1.65;
+    color: #8ea2bb;
+    word-break: keep-all;
+  }
+
+  .is-fine:last-child {
+    margin-bottom: 0;
+  }
+
+  .is-fine b {
+    color: #cbd5e1;
+    font-weight: 700;
+  }
+}
+
+/* 아주 좁은 화면(320px대): 하단 바 4버튼을 아이콘 없이 글자만으로 꽉 차게 */
+@media (max-width: 360px) {
+  .mobile-bar {
+    gap: 4px;
+  }
+
+  .mbar-btn {
+    gap: 3px;
+    padding: 0 3px;
+    font-size: 10.5px;
+  }
+
+  .mbar-btn .mbar-ico {
+    display: none;
+  }
+
+  .is-actions-3 .is-action {
+    font-size: 11px;
+    padding: 8px 4px;
+  }
+}

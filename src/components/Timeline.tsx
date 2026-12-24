@@ -110,6 +110,17 @@ export function Timeline({ monthIdx, hour, playing, onMonth, onHour, onPlay, mon
           </button>
         </div>
       </div>
+
+      {/* 모바일 전용 컴팩트 맥락: 계절·시간대 설명을 한 줄로 (데스크톱은 위 .tl-context 가 전체를 보여 준다) */}
+      <div className="tl-mob-context" title={t.title}>
+        <span className="tl-ctx-season">
+          {t.icon} {t.season}
+        </span>
+        <span className="tl-ctx-period">{t.period}</span>
+        <span className="tl-ctx-desc">
+          {t.seasonNote} · {t.periodDesc}
+        </span>
+      </div>
     </footer>
   );
 }
